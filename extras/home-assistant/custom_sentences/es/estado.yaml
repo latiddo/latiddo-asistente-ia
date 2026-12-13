@@ -1,0 +1,30 @@
+# Latiddo — frases para preguntar el estado a Home Assistant.
+# CC0 1.0 (dominio público): https://creativecommons.org/publicdomain/zero/1.0/
+language: "es"
+intents:
+  HassGetState:
+    data:
+      - sentences:
+          - "[está] [(<cosa>|<art>)] {name} encendid(o|a)"
+          - "[está] encendid(o|a) [(<cosa>|<art>)] {name}"
+        slots:
+          state: "on"
+        response: si_no
+      - sentences:
+          - "[está] [(<cosa>|<art>)] {name} apagad(o|a)"
+          - "[está] apagad(o|a) [(<cosa>|<art>)] {name}"
+        slots:
+          state: "off"
+        response: si_no
+      - sentences:
+          - "[(dime|cuál es)] [el] estado de [(<cosa>|<art>)] {name}"
+          - "cómo está [(<cosa>|<art>)] {name}"
+        response: estado
+expansion_rules:
+  cosa: "[(la|el)] (luz|enchufe|lámpara|interruptor) [(del|de la|de)]"
+  art: "(el|la)"
+responses:
+  intents:
+    HassGetState:
+      si_no: "{% if query.matched %}Sí{% else %}No{% endif %}"
+      estado: "{{ slots.name }} está {% if state.state == 'on' %}encendido{% elif state.state == 'off' %}apagado{% else %}{{ state.state }}{% endif %}"

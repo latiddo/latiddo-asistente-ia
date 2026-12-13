@@ -1,0 +1,53 @@
+// Renders the three Wi-Fi setup screens (step 1, step 2, done) (latiddo_ui.cc, unchanged) into raw RGB565 files.
+#include <cstdio>
+#include <cstdint>
+#include "lvgl.h"
+#include "latiddo_ui.h"
+
+LV_FONT_DECLARE(font_noto_sans_basic_16_4);
+LV_FONT_DECLARE(font_noto_sans_basic_20_4);
+LV_FONT_DECLARE(font_noto_sans_basic_30_4);
+
+static uint32_t g_ms = 0;
+static uint16_t fb[240 * 240];
+static uint16_t buf[240 * 240];
+static uint32_t tick() { return g_ms; }
+static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
+    const uint16_t* p = (const uint16_t*)px;
+    for (int y = a->y1; y <= a->y2; y++)
+        for (int x = a->x1; x <= a->x2; x++) fb[y * 240 + x] = *p++;
+    lv_display_flush_ready(d);
+}
+static void advance(lv_display_t* d, uint32_t ms) {
+    uint32_t end = g_ms + ms;
+    while (g_ms < end) { g_ms += 5; lv_timer_handler(); }
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(d);
+}
+static void dump(const char* name) {
+    FILE* f = fopen(name, "wb");
+    fwrite(fb, 2, 240 * 240, f);
+    fclose(f);
+    printf("wrote %s\n", name);
+}
+
+int main() {
+    lv_init();
+    lv_tick_set_cb(tick);
+    lv_display_t* d = lv_display_create(240, 240);
+    lv_display_set_color_format(d, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(d, buf, nullptr, 240 * 20 * 2, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(d, flush);
+    LatiddoUi ui(LatiddoUiFonts{&font_noto_sans_basic_16_4, &font_noto_sans_basic_20_4,
+                                &font_noto_sans_basic_30_4, &lv_font_montserrat_14});
+    ui.ShowWifi(lv_screen_active(), "Latiddo-A1B2");
+    advance(d, 100);
+    dump("wifi_p1.raw");
+    ui.ShowWifiStep2(lv_screen_active(), "Latiddo-A1B2");
+    advance(d, 100);
+    dump("wifi_p2.raw");
+    ui.ShowWifiDone(lv_screen_active());
+    advance(d, 600);  // heartbeat at rest
+    dump("wifi_ok.raw");
+    return 0;
+}

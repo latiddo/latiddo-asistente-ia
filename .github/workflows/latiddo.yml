@@ -1,0 +1,153 @@
+name: Build latiddo-proto
+
+# Builds the Latiddo boards (one, or both), Spanish (es-ES), one artifact per board.
+# Only by hand (Actions > Build latiddo-proto > Run workflow, or
+# gh workflow run latiddo.yml -f board=...): never on a push, to save Actions minutes (a board takes
+# about 13 billed minutes, both about 27 with the PC tests). A new run on the same branch cancels the
+# one still running there. No secrets, no deploys: it only uploads the binaries as an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      board:
+        description: "Board to build (both only for a release)"
+        type: choice
+        options:
+          - latiddo-proto
+          - latiddo-waveshare-154
+          - both
+        default: latiddo-waveshare-154
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Unit tests of the text interpreter (latiddo-common/latiddo_text.cc), on the PC
+  text-tests:
+    name: PC unit tests (text interpreter, Focus, end marks, battery and its log, info screens, Claude notices, habits, flight, eyes, updates, Reflejos, limiter)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build and run
+        shell: bash
+        run: |
+          cd main/boards/latiddo-common/tests
+          g++ -std=c++20 -Wall -Wextra -I.. text_test.cc ../latiddo_text.cc ../latiddo_end_mark.cc -o text_test
+          ./text_test
+          g++ -std=c++20 -Wall -Wextra -I.. battery_test.cc ../latiddo_battery_level.cc ../latiddo_battery_log.cc -o battery_test
+          ./battery_test
+          g++ -std=c++20 -Wall -Wextra -I.. info_test.cc ../latiddo_info_data.cc ../latiddo_json.cc -o info_test
+          TZ=UTC0 ./info_test
+          g++ -std=c++20 -Wall -Wextra -I.. cc_core_test.cc -o cc_core_test
+          ./cc_core_test
+          g++ -std=c++20 -Wall -Wextra -I.. claude_rules_test.cc ../latiddo_claude_rules.cc -o claude_rules_test
+          ./claude_rules_test
+          g++ -std=c++20 -Wall -Wextra -I.. claude_mirror_test.cc ../latiddo_claude_rules.cc -o claude_mirror_test
+          ./claude_mirror_test
+          g++ -std=c++20 -Wall -Wextra -I.. habits_test.cc ../latiddo_habits_rules.cc ../latiddo_json.cc -o habits_test
+          ./habits_test
+          g++ -std=c++20 -Wall -Wextra -I.. alarm_test.cc ../latiddo_alarm_rules.cc ../latiddo_habits_rules.cc ../latiddo_json.cc -o alarm_test
+          ./alarm_test
+          g++ -std=c++20 -Wall -Wextra -I.. textchat_test.cc ../latiddo_textchat_rules.cc ../latiddo_end_mark.cc -o textchat_test
+          ./textchat_test
+          g++ -std=c++20 -Wall -Wextra -I.. flight_test.cc ../latiddo_flight_rules.cc -o flight_test
+          ./flight_test
+          g++ -std=c++20 -Wall -Wextra -I.. zones_test.cc ../latiddo_zones.cc -o zones_test
+          ./zones_test
+          g++ -std=c++20 -Wall -Wextra -I.. menu_test.cc ../latiddo_menu.cc -o menu_test
+          ./menu_test
+          g++ -std=c++20 -Wall -Wextra -I.. face_test.cc -o face_test
+          ./face_test
+          g++ -std=c++20 -Wall -Wextra -I.. ota_test.cc -o ota_test
+          ./ota_test
+          g++ -std=c++20 -Wall -Wextra -I.. game_test.cc -o game_test
+          ./game_test
+          g++ -std=c++20 -Wall -Wextra -I.. limiter_test.cc -o limiter_test
+          ./limiter_test
+          g++ -std=c++20 -Wall -Wextra -I.. tones_test.cc ../latiddo_tones.cc -o tones_test
+          ./tones_test
+          g++ -std=c++20 -Wall -Wextra -I.. report_test.cc ../latiddo_report_rules.cc ../latiddo_json.cc -o report_test
+          ./report_test
+          g++ -std=c++20 -Wall -Wextra -I.. shopping_test.cc ../latiddo_shopping_rules.cc ../latiddo_json.cc -o shopping_test
+          ./shopping_test
+          g++ -std=c++20 -Wall -Wextra -I.. websearch_test.cc ../latiddo_websearch_rules.cc ../latiddo_json.cc -o websearch_test
+          ./websearch_test
+          g++ -std=c++20 -Wall -Wextra -I.. server_test.cc ../latiddo_server_rules.cc -o server_test
+          ./server_test
+          g++ -std=c++20 -Wall -Wextra -I.. home_test.cc ../latiddo_home_rules.cc ../latiddo_websearch_rules.cc ../latiddo_json.cc -o home_test
+          ./home_test
+          g++ -std=c++20 -Wall -Wextra -I.. telegram_test.cc ../latiddo_telegram_rules.cc ../latiddo_shopping_rules.cc ../latiddo_websearch_rules.cc ../latiddo_json.cc -o telegram_test
+          ./telegram_test
+          g++ -std=c++20 -Wall -Wextra -I.. infos_test.cc -o infos_test
+          ./infos_test
+
+  build:
+    name: ${{ matrix.board }} (es-ES)
+    runs-on: ubuntu-latest
+    container:
+      # release-v6.1 pinned by digest: the image that built 0.6.29 (ESP-IDF v6.1.1-568-gc43d665a96c)
+      image: espressif/idf:release-v6.1@sha256:4d57a2457abd207dfe10f98bf092f21634d3e87d9395d3209e3696a188590892
+    # Both boards: the custom wake word «Latido» (MultiNet), phrases in each board's config.json
+    env:
+      WAKE: custom
+      EXPECT: CONFIG_USE_CUSTOM_WAKE_WORD=y
+    strategy:
+      fail-fast: false
+      matrix:
+        # only the board asked for (inputs.board), or both
+        include: ${{ fromJSON(inputs.board == 'latiddo-proto' && '[{"board":"latiddo-proto","symbol":"CONFIG_BOARD_TYPE_LATIDDO_PROTO"}]' || inputs.board == 'latiddo-waveshare-154' && '[{"board":"latiddo-waveshare-154","symbol":"CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154"}]' || '[{"board":"latiddo-proto","symbol":"CONFIG_BOARD_TYPE_LATIDDO_PROTO"},{"board":"latiddo-waveshare-154","symbol":"CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154"}]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Build
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          # the component versions of 0.6.29 (ESP-SR 2.4.7, LVGL 9.5.0…), as in the README
+          cp main/boards/latiddo-common/tools/pinned-dependencies.lock dependencies.lock
+          idf.py --version
+          python scripts/build.py "${{ matrix.board }}" --language es-ES --wake-word "$WAKE"
+
+      - name: Check config and collect binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          for opt in "${{ matrix.symbol }}=y" CONFIG_LANGUAGE_ES_ES=y \
+                     CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y "$EXPECT"                      'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="main/boards/latiddo-common/partitions_16m.csv"' CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=49152 CONFIG_LWIP_MAX_SOCKETS=16; do
+            grep -qx "$opt" sdkconfig || { echo "missing $opt in sdkconfig"; exit 1; }
+            echo "ok  $opt"
+          done
+          grep -E '^CONFIG_(SPIRAM_MODE_.*|USE_.*WAKE_WORD|WAKE_WORD_.*|CUSTOM_WAKE_WORD.*|SR_MN_.*|SR_WN_.*)=' sdkconfig || true
+          mkdir -p out
+          cp build/merged-binary.bin out/merged-binary.bin
+          cp build/xiaozhi.bin out/xiaozhi.bin
+          {
+            echo "board: ${{ matrix.board }}"
+            echo "language: es-ES"
+            echo "commit: $GITHUB_SHA"
+            echo "merged-binary.bin: flash at 0x0 (16 MB flash): bootloader, partition table, otadata,"
+            echo "  app and assets; it also erases nvs (Wi-Fi, reminders, device UUID)."
+            echo "xiaozhi.bin: app image only (ota_0); does not update the assets partition."
+            echo "Addresses read from the partition table inside merged-binary.bin:"
+            python3 main/boards/latiddo-common/tools/cut_firmware.py out/merged-binary.bin --xiaozhi out/xiaozhi.bin
+            (cd out && sha256sum merged-binary.bin xiaozhi.bin && ls -l merged-binary.bin xiaozhi.bin)
+          } > out/INFO.txt
+          cat out/INFO.txt
+
+      - name: Collect licenses (for the notices that go with the binaries)
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh" > /dev/null
+          python3 main/boards/latiddo-common/tools/collect_licenses.py out/licenses
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ matrix.board }}_${{ github.sha }}
+          path: out/
+          if-no-files-found: error

@@ -1,0 +1,146 @@
+Required Notice: Latiddo (hola@latiddo.com)
+
+Latiddo · firmware del compañero de escritorio (latiddo-firmware-asistente-ia). Este repositorio se distribuye
+bajo la PolyForm Noncommercial License 1.0.0 (texto íntegro abajo), con estas excepciones:
+
+  - xiaozhi-esp32: todo lo que viene de https://github.com/78/xiaozhi-esp32 (base: commit 4de00ae,
+    v2.6.0) sigue bajo su licencia MIT (LICENSE.xiaozhi-esp32), modificado o no. Es todo el
+    repositorio salvo lo que se nombra en «Lo que es de Latiddo», al final de esta lista. Estos 24
+    archivos de xiaozhi-esp32 llevan cambios de Latiddo; los cambios quedan bajo la misma licencia
+    MIT:
+      .gitignore
+      main/CMakeLists.txt
+      main/Kconfig.projbuild
+      main/application.cc
+      main/application.h
+      main/audio/audio_codec.cc
+      main/audio/audio_codec.h
+      main/audio/audio_service.cc
+      main/audio/audio_service.h
+      main/audio/wake_words/custom_wake_word.cc
+      main/audio/wake_words/custom_wake_word.h
+      main/boards/common/wifi_board.cc
+      main/boards/common/wifi_board.h
+      main/display/lvgl_display/gif/lvgl_gif.cc
+      main/display/lvgl_display/gif/lvgl_gif.h
+      main/idf_component.yml
+      main/mcp_server.cc
+      main/mcp_server.h
+      main/ota.cc
+      main/protocols/mqtt_protocol.cc
+      main/protocols/protocol.cc
+      main/protocols/protocol.h
+      scripts/build.py
+      scripts/build_default_assets.py
+  - Placas derivadas de placas de xiaozhi-esp32: licencia MIT. Los cambios de Latiddo quedan bajo
+    la misma licencia, como dice la cabecera de cada archivo (config.json no lleva cabecera porque
+    JSON no admite comentarios):
+      main/boards/latiddo-proto/latiddo-proto.cc   (de main/boards/wk-esp32s3-dev)
+      main/boards/latiddo-proto/config.h           (de main/boards/wk-esp32s3-dev)
+      main/boards/latiddo-waveshare-154/latiddo-waveshare-154.cc
+                                                   (de main/boards/waveshare/esp32-s3-touch-lcd-1.54)
+      main/boards/latiddo-waveshare-154/config.h   (de main/boards/waveshare/esp32-s3-touch-lcd-1.54)
+      main/boards/latiddo-waveshare-154/power_manager.h
+                                                   (de main/boards/waveshare/esp32-s3-touch-lcd-1.54)
+      main/boards/latiddo-waveshare-154/config.json
+                                                   (de main/boards/waveshare/esp32-s3-touch-lcd-1.54)
+  - main/boards/latiddo-common/latiddo_qr.c y latiddo_qr.h: QR Code generator library de Project
+    Nayuki, licencia MIT (aviso completo en la cabecera de cada archivo).
+  - Fuentes: main/boards/latiddo-common/latiddo_font_bold_17.c y latiddo_font_pct_26.c (Montserrat
+    Bold) y latiddo_font_claude_bold_60.c (Noto Sans Bold) son subconjuntos de esas fuentes en mapa
+    de bits. Están bajo la SIL Open Font License 1.1 (texto íntegro en AVISOS_TERCEROS.md); la
+    PolyForm no se les aplica.
+  - extras/home-assistant/custom_sentences/es/estado.yaml: dominio público, CC0 1.0 Universal
+    (https://creativecommons.org/publicdomain/zero/1.0/). Cualquiera puede copiarlo, cambiarlo y
+    usarlo para lo que quiera, también con fines comerciales, sin pedir permiso.
+  - Los componentes de terceros que se descargan al compilar (ESP-IDF, ESP-SR, LVGL y el resto de
+    componentes del ESP Component Registry) conservan sus licencias: ver AVISOS_TERCEROS.md.
+
+Lo que es de Latiddo, bajo la PolyForm Noncommercial: main/boards/latiddo-common/ (salvo
+latiddo_qr.* y las tres fuentes de arriba; incluye las caras GIF de main/boards/latiddo-common/emoji/),
+main/boards/latiddo-proto/README.md y config.json, main/boards/latiddo-waveshare-154/README.md,
+main/assets/common/latiddo_alarm.ogg y latiddo_focus.ogg, .github/workflows/latiddo.yml,
+.githooks/, .gitleaks.toml y los textos de la raíz (README.md, README.en.md, AVISOS_TERCEROS.md,
+SECURITY.md).
+
+La PolyForm Noncommercial no es una licencia de código abierto. Permite el uso no comercial (personal,
+estudio, investigación, organizaciones sin ánimo de lucro…), pero no el comercial.
+
+El nombre «Latiddo» y su logotipo no están incluidos en esta licencia: no tienes derecho a usarlos para
+identificar productos o servicios tuyos.
+
+-------------------------------------------------------------------------------------------------------------
+
+# PolyForm Noncommercial License 1.0.0
+
+<https://polyformproject.org/licenses/noncommercial/1.0.0>
+
+## Acceptance
+
+In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
+
+## Copyright License
+
+The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
+
+## Distribution License
+
+The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
+
+## Notices
+
+You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:
+
+> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+
+## Changes and New Works License
+
+The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+
+## Patent License
+
+The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+
+## Noncommercial Purposes
+
+Any noncommercial purpose is a permitted purpose.
+
+## Personal Uses
+
+Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+
+## Noncommercial Organizations
+
+Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
+
+## Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.
+
+## Patent Defense
+
+If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+
+## Violations
+
+The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.
+
+## No Liability
+
+***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
+
+## Definitions
+
+The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
+
+**You** refers to the individual or entity agreeing to these terms.
+
+**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
+
+**Your licenses** are all the licenses granted to you for the software under these terms.
+
+**Use** means anything you do with the software requiring one of your licenses.

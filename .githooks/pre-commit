@@ -1,0 +1,52 @@
+#!/bin/sh
+# Antes de cada commit, DOS detectores; se ejecutan siempre los dos y basta con que UNO encuentre algo
+# para que no haya commit:
+#   1. gitleaks (reglas de serie + las propias de .gitleaks.toml), sobre lo que va en el commit.
+#   2. Un comprobador local opcional, fuera del repositorio: busca los valores privados de quien
+#      publica (nombres, IP, MAC, redes Wi-Fi). Solo se ejecuta si está configurado:
+#        git config latiddo.comprobar  /ruta/a/comprobar.py
+#        git config latiddo.privado    /ruta/a/privado.txt          (opcional)
+#        git config latiddo.excepciones /ruta/a/excepciones.txt     (opcional)
+#      Recibe una copia de lo que va en el commit (el índice de git), nunca el directorio de trabajo.
+# Se activa con:  git config core.hooksPath .githooks
+set -u
+R=$(git rev-parse --show-toplevel)
+GITLEAKS_IMG="ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"  # v8.30.1
+fallo=""
+
+echo "pre-commit 1/2 · gitleaks"
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner --config "$R/.gitleaks.toml" "$R" || fallo="$fallo gitleaks"
+elif command -v docker >/dev/null 2>&1; then
+  docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$R:/repo" \
+    "$GITLEAKS_IMG" git --pre-commit --staged --redact --no-banner --config /repo/.gitleaks.toml /repo \
+    || fallo="$fallo gitleaks"
+else
+  echo "  no hay gitleaks (ni Docker para ejecutarlo). Instálalo antes de hacer commit." >&2
+  fallo="$fallo gitleaks(no-instalado)"
+fi
+
+echo "pre-commit 2/2 · comprobador local"
+C=$(git config --get latiddo.comprobar || true)
+if [ -z "$C" ]; then
+  echo "  sin configurar (git config latiddo.comprobar): se omite"
+else
+  PY=$(command -v python3 || command -v python || true)
+  if [ -z "$PY" ] || [ ! -f "$C" ]; then
+    echo "  no encuentro Python o $C" >&2
+    fallo="$fallo comprobador(no-disponible)"
+  else
+    T=$(mktemp -d)
+    git checkout-index --all --prefix="$T/copia/"
+    set --
+    P=$(git config --get latiddo.privado || true); [ -n "$P" ] && set -- "$@" --privado "$P"
+    X=$(git config --get latiddo.excepciones || true); [ -n "$X" ] && set -- "$@" --excepciones "$X"
+    "$PY" -I "$C" "$T/copia" "$@" || fallo="$fallo comprobador"
+    rm -rf "$T"
+  fi
+fi
+
+if [ -n "$fallo" ]; then
+  echo "pre-commit: commit BLOQUEADO por:$fallo" >&2
+  exit 1
+fi

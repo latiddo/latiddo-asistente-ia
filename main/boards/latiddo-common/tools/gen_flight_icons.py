@@ -1,0 +1,163 @@
+"""Plane icons of the flight mode: latiddo_flight_icons.c, LVGL RGB565A8 images (colour, then
+alpha: they sit on any background), cyan #7DF0FF like the faces' eyes. Our own drawing (a side
+plane, nose up), no third-party fonts or images; pure Python, 4x4 supersampling.
+
+  python gen_flight_icons.py ../latiddo_flight_icons.c [--png sheet.png]
+
+latiddo_plane_22 goes next to the 20 px texts of the bottom band, latiddo_plane_40 on the
+notices "Es normal oír...". latiddo_approx_16 is the "≈" of «≈ Faltan ...» (a countdown resumed
+from what was saved, after the clock was lost): the robot's fonts have no U+2248."""
+import math
+import struct
+import sys
+import zlib
+
+SS = 4
+CYAN = (0x7D, 0xF0, 0xFF)
+ANGLE = math.radians(-28)  # nose up
+
+
+def polygon(pts):
+    def inside(x, y):
+        c = False
+        j = len(pts) - 1
+        for i in range(len(pts)):
+            xi, yi = pts[i]
+            xj, yj = pts[j]
+            if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+                c = not c
+            j = i
+        return c
+    return inside
+
+
+def capsule(x0, y0, x1, y1, r):
+    def inside(x, y):
+        dx, dy = x1 - x0, y1 - y0
+        t = max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
+        px, py = x0 + t * dx - x, y0 + t * dy - y
+        return px * px + py * py <= r * r
+    return inside
+
+
+# On a 48 x 48 grid, the plane pointing right along y = 24
+SHAPES = [
+    capsule(7, 24, 43, 24, 3.3),                                    # fuselage
+    polygon([(27, 22), (17, 4.5), (22, 4.5), (35, 22)]),            # wing (far)
+    polygon([(27, 26), (17, 43.5), (22, 43.5), (35, 26)]),          # wing (near)
+    polygon([(10, 22), (5.5, 12.5), (9, 12.5), (15.5, 22)]),        # tail
+    polygon([(10, 26), (5.5, 35.5), (9, 35.5), (15.5, 26)]),
+]
+
+
+def covered(x, y):
+    # rotate the sample back around the centre
+    cx = cy = 24.0
+    ca, sa = math.cos(-ANGLE), math.sin(-ANGLE)
+    u = cx + (x - cx) * ca - (y - cy) * sa
+    v = cy + (x - cx) * sa + (y - cy) * ca
+    return any(s(u, v) for s in SHAPES)
+
+
+def render(size):
+    px = []
+    for py in range(size):
+        for qx in range(size):
+            hits = 0
+            for sy in range(SS):
+                for sx in range(SS):
+                    x = (qx + (sx + 0.5) / SS) * 48.0 / size
+                    y = (py + (sy + 0.5) / SS) * 48.0 / size
+                    hits += covered(x, y)
+            px.append(hits / (SS * SS))
+    return px
+
+
+def render_approx(size):
+    """«≈»: two soft waves, 2 px strokes on a 16 px box"""
+    px = []
+    for py in range(size):
+        for qx in range(size):
+            hits = 0
+            for sy in range(SS):
+                for sx in range(SS):
+                    x = (qx + (sx + 0.5) / SS) / size
+                    y = (py + (sy + 0.5) / SS) / size
+                    for base in (0.36, 0.64):
+                        wave = base + 0.07 * math.sin((x - 0.12) / 0.76 * 2 * math.pi)
+                        if 0.08 <= x <= 0.92 and abs(y - wave) <= 0.068:
+                            hits += 1
+                            break
+            px.append(hits / (SS * SS))
+    return px
+
+
+def c_image(name, size, alpha):
+    colour = bytearray()
+    v = ((CYAN[0] >> 3) << 11) | ((CYAN[1] >> 2) << 5) | (CYAN[2] >> 3)
+    for _ in alpha:
+        colour += struct.pack("<H", v)
+    data = bytes(colour + bytes(round(a * 255) for a in alpha))
+    rows = [", ".join("0x%02x" % x for x in data[i:i + 24]) for i in range(0, len(data), 24)]
+    body = ",\n    ".join(rows)
+    return f"""static const uint8_t {name}_map[] = {{
+    {body}
+}};
+
+const lv_image_dsc_t {name} = {{
+    .header = {{
+        .magic = LV_IMAGE_HEADER_MAGIC,
+        .cf = LV_COLOR_FORMAT_RGB565A8,
+        .flags = 0,
+        .w = {size},
+        .h = {size},
+        .stride = {size * 2},
+        .reserved_2 = 0,
+    }},
+    .data_size = sizeof({name}_map),
+    .data = {name}_map,
+    .reserved = NULL,
+    .reserved_2 = NULL,
+}};
+"""
+
+
+def png(path, images, scale=4):
+    w = sum(s for s, _ in images) * scale
+    h = max(s for s, _ in images) * scale
+    rows = []
+    for y in range(h):
+        line = bytearray()
+        for size, alpha in images:
+            for x in range(size * scale):
+                yy, xx = y // scale, x // scale
+                a = alpha[yy * size + xx] if yy < size else 0
+                line += bytes(int(c * a) for c in CYAN)
+        rows.append(b"\x00" + bytes(line))
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) +
+                chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
+
+
+def main():
+    out = sys.argv[1]
+    images = [(22, render(22)), (40, render(40))]
+    approx = render_approx(16)
+    parts = ["// Icons of the travel mode, RGB565A8. Generated by tools/gen_flight_icons.py.\n"
+             "#ifdef LV_LVGL_H_INCLUDE_SIMPLE\n#include \"lvgl.h\"\n#else\n#include <lvgl.h>\n#endif\n"]
+    for size, alpha in images:
+        parts.append(c_image(f"latiddo_plane_{size}", size, alpha))
+    parts.append(c_image("latiddo_approx_16", 16, approx))
+    images.append((16, approx))
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(parts))
+    print("wrote", out)
+    if "--png" in sys.argv:
+        png(sys.argv[sys.argv.index("--png") + 1], images)
+
+
+if __name__ == "__main__":
+    main()

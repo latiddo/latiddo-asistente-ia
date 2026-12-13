@@ -1,0 +1,6 @@
+obj/
+*.exe
+*.pdb
+*.raw
+*.png
+link.rsp

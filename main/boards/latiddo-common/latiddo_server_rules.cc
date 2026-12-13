@@ -1,0 +1,217 @@
+#include "latiddo_server_rules.h"
+
+#include <cctype>
+
+namespace latiddo_server_rules {
+
+namespace {
+
+std::string Lower(const std::string& s) {
+    std::string out = s;
+    for (char& c : out) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return out;
+}
+
+bool StartsWith(const std::string& s, const char* prefix) {
+    return s.rfind(prefix, 0) == 0;
+}
+
+// The four numbers of a dotted IPv4 address; false for anything else
+bool Ipv4(const std::string& host, int out[4]) {
+    size_t pos = 0;
+    for (int i = 0; i < 4; i++) {
+        if (pos >= host.size() || !std::isdigit(static_cast<unsigned char>(host[pos]))) {
+            return false;
+        }
+        int v = 0;
+        int digits = 0;
+        while (pos < host.size() && std::isdigit(static_cast<unsigned char>(host[pos]))) {
+            v = v * 10 + (host[pos] - '0');
+            if (++digits > 3 || v > 255) {
+                return false;
+            }
+            pos++;
+        }
+        out[i] = v;
+        if (i < 3) {
+            if (pos >= host.size() || host[pos] != '.') {
+                return false;
+            }
+            pos++;
+        }
+    }
+    return pos == host.size();
+}
+
+}  // namespace
+
+std::string Trim(const std::string& s) {
+    size_t a = 0;
+    size_t b = s.size();
+    while (a < b && std::isspace(static_cast<unsigned char>(s[a]))) a++;
+    while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) b--;
+    return s.substr(a, b - a);
+}
+
+std::string HostPort(const std::string& url) {
+    const size_t scheme = url.find("://");
+    if (scheme == std::string::npos) {
+        return "";
+    }
+    const size_t start = scheme + 3;
+    size_t end = url.find_first_of("/?#", start);
+    if (end == std::string::npos) {
+        end = url.size();
+    }
+    std::string authority = url.substr(start, end - start);
+    const size_t at = authority.rfind('@');
+    if (at != std::string::npos) {
+        authority = authority.substr(at + 1);  // never the user info
+    }
+    return Lower(authority);
+}
+
+std::string StripUserInfo(const std::string& url) {
+    const size_t scheme = url.find("://");
+    if (scheme == std::string::npos) {
+        return url;
+    }
+    const size_t start = scheme + 3;
+    size_t end = url.find_first_of("/?#", start);
+    if (end == std::string::npos) {
+        end = url.size();
+    }
+    const size_t at = url.rfind('@', end == 0 ? 0 : end - 1);
+    if (at == std::string::npos || at < start) {
+        return url;
+    }
+    return url.substr(0, start) + url.substr(at + 1);
+}
+
+bool IsLocalHost(const std::string& host_port) {
+    std::string host = Lower(host_port);
+    if (!host.empty() && host[0] == '[') {
+        // IPv6: loopback, link-local and unique local addresses
+        const size_t close = host.find(']');
+        const std::string ip = host.substr(1, close == std::string::npos ? std::string::npos : close - 1);
+        return ip == "::1" || StartsWith(ip, "fe80:") || StartsWith(ip, "fc") || StartsWith(ip, "fd");
+    }
+    const size_t colon = host.find(':');
+    if (colon != std::string::npos) {
+        host = host.substr(0, colon);
+    }
+    if (!host.empty() && host.back() == '.') {
+        host.pop_back();
+    }
+    if (host == "localhost") {
+        return true;
+    }
+    if (host.size() > 6 && host.compare(host.size() - 6, 6, ".local") == 0) {
+        return true;
+    }
+    int ip[4];
+    if (!Ipv4(host, ip)) {
+        return false;
+    }
+    return ip[0] == 10 || ip[0] == 127 || (ip[0] == 192 && ip[1] == 168) ||
+           (ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31) || (ip[0] == 169 && ip[1] == 254);
+}
+
+std::string Reject(const std::string& raw) {
+    const std::string url = Trim(raw);
+    const std::string low = Lower(url);
+    if (StartsWith(low, "ws://") || StartsWith(low, "wss://")) {
+        return "Pon la dirección del OTA (http://…/xiaozhi/ota/), no la del WebSocket: "
+               "tu servidor le pasa a Latiddo la del WebSocket.";
+    }
+    if (!StartsWith(low, "http://") && !StartsWith(low, "https://")) {
+        return "La dirección tiene que empezar por http:// o https://.";
+    }
+    if (url.size() > kMaxUrl) {
+        return "La dirección es demasiado larga (máximo 255 caracteres).";
+    }
+    for (char c : url) {
+        const unsigned char u = static_cast<unsigned char>(c);
+        if (u <= 0x20 || u >= 0x7F) {
+            return "La dirección no puede llevar espacios ni acentos.";
+        }
+    }
+    const std::string host = HostPort(url);
+    if (host.empty() || host[0] == ':') {
+        return "Falta el servidor en la dirección (por ejemplo http://192.168.1.20:8003/xiaozhi/ota/).";
+    }
+    return "";
+}
+
+const char* HeaderLabel(bool custom) {
+    return custom ? "Servidor propio" : "Nube";
+}
+
+const char* ServiceName(bool custom) {
+    return custom ? "tu servidor" : "xiaozhi.me";
+}
+
+const char* ActivationLine(bool custom) {
+    return custom ? "Regístralo en tu servidor" : "Regístralo en xiaozhi.me";
+}
+
+const char* ResultName(Result r) {
+    switch (r) {
+        case Result::kPending: return "pending";
+        case Result::kConfirmed: return "confirmed";
+        case Result::kCancelled: return "cancelled";
+        case Result::kExpired: return "expired";
+        default: return "none";
+    }
+}
+
+bool Confirmation::Start(const std::string& url, int64_t now_s) {
+    if (pending()) {
+        return false;
+    }
+    url_ = url;
+    until_s_ = now_s + kConfirmSeconds;
+    result_ = Result::kPending;
+    seq_++;
+    return true;
+}
+
+bool Confirmation::Tick(int64_t now_s) {
+    if (pending() && now_s >= until_s_) {
+        result_ = Result::kExpired;
+        url_.clear();
+        return true;
+    }
+    return false;
+}
+
+bool Confirmation::Accept(std::string* url) {
+    if (!pending()) {
+        return false;
+    }
+    *url = url_;
+    url_.clear();
+    result_ = Result::kConfirmed;
+    return true;
+}
+
+bool Confirmation::Cancel() {
+    if (!pending()) {
+        return false;
+    }
+    url_.clear();
+    result_ = Result::kCancelled;
+    return true;
+}
+
+int Confirmation::SecondsLeft(int64_t now_s) const {
+    if (!pending()) {
+        return 0;
+    }
+    const int64_t left = until_s_ - now_s;
+    return left < 0 ? 0 : static_cast<int>(left);
+}
+
+}  // namespace latiddo_server_rules
