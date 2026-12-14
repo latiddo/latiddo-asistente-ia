@@ -22,20 +22,16 @@ dependencies:
       type: service
     version: 3.8.3
   78/esp-wifi-connect:
-    component_hash: f9150db21483df0879a11426e043a8feeee7557b470b293891b69aa66971fb33
     dependencies:
     - matches:
       - if: idf_version >=6.0
       name: espressif/cjson
-      registry_url: https://components.espressif.com
-      require: private
       version: ^1.7.19
     - name: idf
-      require: private
       version: '>=5.3'
     source:
-      registry_url: https://components.espressif.com/
-      type: service
+      path: main/boards/latiddo-common/esp-wifi-connect
+      type: local
     version: 3.3.3
   78/esp_lcd_nv3023:
     component_hash: 2d1c227ae9c8d7303c0be9b2f2b45e595169a2ccb3055aad93b5f1600110b236
@@ -1180,6 +1176,6 @@ direct_dependencies:
 - waveshare/esp_lcd_sh8601
 - waveshare/esp_lcd_touch_cst9217
 - wvirgil123/sscma_client
-manifest_hash: 7baec9c0d278607d863d2d4afeef24bf73a8088b798ac0f8a414bc181380981c
+manifest_hash: f5ba74a849ba7ae6d433f6955976b748610ea797fb6ff2d70ea3a2609bd05f3c
 target: esp32s3
 version: 3.0.0

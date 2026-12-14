@@ -1,8 +1,8 @@
-"""Sheet of the Wi-Fi setup screens (after build.py ... wifi_screens.cc): the three screens at real
+"""Sheet of the Wi-Fi setup screens (after build.py ... wifi_screens.cc): the screens at real
 size (top row) and x2 (bottom row).  python sheet_wifi.py OUT.png"""
 import pathlib, struct, sys, zlib
 HERE = pathlib.Path(__file__).parent
-names = ["wifi_p1.raw", "wifi_p2.raw", "wifi_ok.raw"]
+names = ["wifi_p1.raw", "wifi_p2.raw", "wifi_leaving.raw", "wifi_ok.raw"]
 BG = (40, 42, 54)
 GAP = 16
 imgs = []
@@ -17,7 +17,7 @@ for n in names:
             row.append(((r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2)))
         img.append(row)
     imgs.append(img)
-W = GAP + 3 * (480 + GAP)
+W = GAP + len(names) * (480 + GAP)
 H = GAP + 240 + GAP + 480 + GAP
 canvas = [[BG] * W for _ in range(H)]
 for i, img in enumerate(imgs):

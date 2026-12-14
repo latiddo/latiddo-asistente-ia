@@ -11,13 +11,16 @@
 
 #include <esp_app_desc.h>
 #include <esp_event.h>
+#include <esp_heap_caps.h>
 #include <esp_wifi.h>
 #include <esp_log.h>
 #include <esp_random.h>
 #include <esp_timer.h>
 #include <wifi_manager.h>
+#include <wifi_setup_event.h>
 
 #include "application.h"
+#include "display/lvgl_display/lvgl_theme.h"
 #include "board.h"
 #include "assets/lang_config.h"
 #include "latiddo_activity.h"
@@ -34,6 +37,7 @@
 #include "latiddo_shopping.h"
 #include "latiddo_info_data.h"
 #include "latiddo_infos.h"
+#include "latiddo_portal.h"
 #include "latiddo_power.h"
 #include "latiddo_report.h"
 #include "latiddo_server.h"
@@ -589,6 +593,8 @@ void LatiddoDisplay::SetStatus(const char* status) {
                 esp_event_handler_instance_register(WIFI_EVENT, WIFI_EVENT_AP_STADISCONNECTED,
                                                     &OnWifiSetupEvent, this, nullptr) == ESP_OK &&
                 esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
+                                                    &OnWifiSetupEvent, this, nullptr) == ESP_OK &&
+                esp_event_handler_instance_register(WIFI_SETUP_EVENT, ESP_EVENT_ANY_ID,
                                                     &OnWifiSetupEvent, this, nullptr) == ESP_OK;
             if (!wifi_events_on_) {
                 ESP_LOGW(TAG, "Wi-Fi setup: events not registered, step 1 only");
@@ -596,6 +602,7 @@ void LatiddoDisplay::SetStatus(const char* status) {
         }
         wifi_ap_changed_ = true;  // a phone may already be on the setup network
         wifi_got_ip_ = false;
+        wifi_test_ok_ = false;
         ui_.ShowWifi(lv_screen_active(), wifi_ssid_.c_str());
         return;
     }
@@ -612,7 +619,22 @@ void LatiddoDisplay::SetStatus(const char* status) {
                 return;
             }
             break;
+        case LatiddoUi::Screen::kNoServer:
+            // the version check's loop (CHECKING, ERROR, the STANDBY of a click) keeps it;
+            // NoServerTick closes it after a good check
+            if (!Is(status, Lang::Strings::LOADING_PROTOCOL)) {
+                return;
+            }
+            ui_.ShowBoot(lv_screen_active(), esp_app_get_description()->version);
+            ui_.SetProgress(status);
+            return;
         case LatiddoUi::Screen::kBoot:
+            if (latiddo_server::GetFailure().failures > 0 &&
+                (Is(status, Lang::Strings::STANDBY) || IsClock(status))) {
+                // a click while the version check waits to retry (Idle): the boot screen stays,
+                // not the standard UI with nothing behind it (0.6.30)
+                return;
+            }
             if (IsBootStatus(status)) {
                 ui_.SetProgress(Is(status, Lang::Strings::CHECKING_NEW_VERSION) ? kConnecting
                                                                                 : status);
@@ -996,11 +1018,13 @@ void LatiddoDisplay::TakeActivityNotice() {
     Activity();
 }
 
-void LatiddoDisplay::OnWifiSetupEvent(void* arg, esp_event_base_t base, int32_t /*id*/,
+void LatiddoDisplay::OnWifiSetupEvent(void* arg, esp_event_base_t base, int32_t id,
                                       void* /*data*/) {
     auto* self = static_cast<LatiddoDisplay*>(arg);
     if (base == IP_EVENT) {
         self->wifi_got_ip_ = true;
+    } else if (base == WIFI_SETUP_EVENT) {
+        self->wifi_test_ok_ = id == WIFI_SETUP_TEST_OK;
     } else {
         self->wifi_ap_changed_ = true;
     }
@@ -1029,6 +1053,7 @@ void LatiddoDisplay::WifiSetupTick() {
     if (wifi_got_ip_.exchange(false)) {
         // The setup page tried the chosen network and got an IP: the credentials work
         ESP_LOGI(TAG, "Wi-Fi setup: connected to the chosen network");
+        wifi_test_ok_ = false;
         ui_.ShowWifiDone(lv_screen_active());
         wifi_done_ms_ = now;
         return;
@@ -1037,6 +1062,26 @@ void LatiddoDisplay::WifiSetupTick() {
         wifi_sta_list_t list = {};
         wifi_phones_ = esp_wifi_ap_get_sta_list(&list) == ESP_OK ? list.num : 0;
         wifi_empty_since_ms_ = now;
+    }
+    // The setup page's test worked: "¡Conectado!" while the setup ends (the page's /exit, or a
+    // minute later if the phone's page is gone), whoever is or is not on the setup network; no
+    // step 1 when the setup network goes away just before the IP (0.6.30)
+    if (wifi_test_ok_) {
+        if (ui_.wifi_step() != 4) {
+            ESP_LOGI(TAG, "Wi-Fi setup: the test worked, connected while the setup ends");
+            ui_.ShowWifiDone(lv_screen_active(), true);
+        }
+        return;
+    }
+    if (ui_.wifi_step() == 4) {
+        // a new test (the page came back): the steps again
+        ESP_LOGI(TAG, "Wi-Fi setup: a new test, back to the steps");
+        if (wifi_phones_ > 0) {
+            ui_.ShowWifiStep2(lv_screen_active(), wifi_ssid_.c_str());
+        } else {
+            ui_.ShowWifi(lv_screen_active(), wifi_ssid_.c_str());
+        }
+        return;
     }
     if (wifi_phones_ > 0 && ui_.wifi_step() == 1) {
         ESP_LOGI(TAG, "Wi-Fi setup: %d phone(s) on the setup network, step 2", wifi_phones_);
@@ -1047,6 +1092,132 @@ void LatiddoDisplay::WifiSetupTick() {
         // and the phone may drop for a moment, just before "¡Conectado!"
         ESP_LOGI(TAG, "Wi-Fi setup: nobody on the setup network, step 1");
         ui_.ShowWifi(lv_screen_active(), wifi_ssid_.c_str());
+    }
+}
+
+// sleepy.gif, stopped at half its frames (50 %): the face of «No encuentro mi servidor»
+constexpr int kNoServerFaceFrames = 25;  // sleepy.gif has 50
+constexpr uint32_t kNoServerFaceMs = 5000;  // 25 frames of 80 ms: 2 s; later, the still heart
+
+void LatiddoDisplay::PrepareNoServerFace() {
+    if (noserver_face_ready_) {
+        return;
+    }
+    if (noserver_gif_) {
+        if (noserver_gif_stopped_) {
+            // never from its own frame callback: the GIF is deleted here
+            const bool copied = ui_.SetNoServerFace(noserver_gif_->image_dsc());
+            noserver_gif_.reset();
+            noserver_face_ready_ = true;
+            ESP_LOGI(TAG, "No server: face %s (%d px), GIF freed", copied ? "copied" : "not copied (the still heart)",
+                     LatiddoUi::kNoServerFacePx);
+        } else if (Since(NowMs(), noserver_gif_since_ms_) >= kNoServerFaceMs) {
+            ESP_LOGW(TAG, "No server: sleepy.gif did not stop in %u ms, the still heart", static_cast<unsigned>(kNoServerFaceMs));
+            noserver_gif_.reset();
+            noserver_face_ready_ = true;
+        }
+        return;
+    }
+    auto collection = static_cast<LvglTheme*>(current_theme_)->emoji_collection();
+    auto image = collection != nullptr ? collection->GetEmojiImage("sleepy") : nullptr;
+    if (image == nullptr || !image->IsGif()) {
+        noserver_face_ready_ = true;  // the still heart
+        return;
+    }
+    noserver_gif_ = std::make_unique<LvglGif>(image->image_dsc());
+    if (!noserver_gif_->IsLoaded()) {
+        // no memory for its decoder (about 290 KB of LVGL's pool): never stuck, the still heart
+        ESP_LOGW(TAG, "No server: sleepy.gif not loaded, the still heart");
+        noserver_gif_.reset();
+        noserver_face_ready_ = true;
+        return;
+    }
+    noserver_frames_ = 0;
+    noserver_gif_stopped_ = false;
+    noserver_gif_since_ms_ = NowMs();
+    noserver_gif_->SetFrameCallback([this]() {
+        if (++noserver_frames_ >= kNoServerFaceFrames && noserver_gif_ && !noserver_gif_stopped_) {
+            noserver_gif_->Pause();
+            noserver_gif_stopped_ = true;
+        }
+    });
+    noserver_gif_->Start();
+}
+
+void LatiddoDisplay::NoServerTick() {
+    namespace rules = latiddo_server_rules;
+    const latiddo_server::Failure f = latiddo_server::GetFailure();
+    const LatiddoUi::Screen screen = ui_.screen();
+    const bool shown = screen == LatiddoUi::Screen::kNoServer;
+    if (f.failures == 0) {
+        if (shown) {
+            ESP_LOGI(TAG, "No server: the check worked, boot screen");
+            ui_.ShowBoot(lv_screen_active(), esp_app_get_description()->version);
+            ui_.SetProgress(kConnecting);
+        }
+        if (noserver_gif_ || noserver_face_ready_) {
+            noserver_gif_.reset();
+            ui_.FreeNoServerFace();  // after the screen that used it (ShowBoot above)
+            noserver_face_ready_ = false;
+            noserver_gif_stopped_ = false;
+            noserver_key_.clear();
+        }
+        return;
+    }
+    PrepareNoServerFace();  // from the first failure: copied by the second
+    const bool want = rules::ShowNoServer(f.failures) && noserver_face_ready_ &&
+                      screen != LatiddoUi::Screen::kWifi && screen != LatiddoUi::Screen::kActivation &&
+                      !latiddo_flight::Active() &&
+                      Application::GetInstance().GetDeviceState() != kDeviceStateWifiConfiguring;
+    if (!want) {
+        if (shown) {
+            ui_.Clear();  // the travel mode or the Wi-Fi setup draw theirs
+            noserver_key_.clear();
+        }
+        return;
+    }
+    // the Wi-Fi as it is now (the cause is from the last check)
+    const bool wifi = WifiUp();
+    const rules::Cause cause = !wifi ? rules::Cause::kNoWifi
+                               : f.cause == rules::Cause::kNoWifi ? rules::Cause::kNoAnswer : f.cause;
+    const std::string ip = wifi ? WifiManager::GetInstance().GetIpAddress() : "";
+    const std::string key = std::string(rules::CauseName(cause)) + "|" + std::to_string(f.http_status) + "|" +
+                            (f.custom ? "1" : "0") + "|" + ip;
+    const std::string retry = rules::RetryLine(f.retry_left_s);
+    if (!shown || key != noserver_key_) {
+        const std::string line = rules::ScreenLine(cause, f.custom, f.http_status);
+        const std::string name = latiddo_portal::Hostname() + ".local";
+        // capitals: the QR's alphanumeric mode, a smaller code (the scheme is not case-sensitive)
+        const std::string qr = ip.empty() ? "" : "HTTP://" + ip;
+#if CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+        const char* hint = "3 clics en PWR";  // EnterWifiConfigMode
+#else
+        const char* hint = "Reinícialo y espera 1 min";  // no Wi-Fi in 60 s: the setup by itself
+#endif
+        lv_mem_monitor_t before;
+        lv_mem_monitor(&before);  // with the face copied (it is part of the screen)
+        const uint32_t face_bytes = ui_.has_noserver_face() ? LatiddoUi::kNoServerFacePx * LatiddoUi::kNoServerFacePx * 2 : 0;
+        ui_.ShowNoServer(lv_screen_active(), line.c_str(), wifi ? "Revísalo en el portal:" : "¿Cambiaste de red?",
+                         wifi ? name.c_str() : hint, qr.empty() ? nullptr : qr.c_str(), retry.c_str());
+        lv_mem_monitor_t mon;
+        lv_mem_monitor(&mon);
+        // what the screen takes from LVGL's pool (a rebuild: the old screen was freed first, so
+        // only an estimate then); the face, copied before, counted apart
+        const int32_t screen_bytes = shown ? -1 : static_cast<int32_t>(before.free_size) - static_cast<int32_t>(mon.free_size);
+        ESP_LOGI(TAG, "No server: screen %d B + face %u B in LVGL", static_cast<int>(screen_bytes),
+                 static_cast<unsigned>(face_bytes));
+        ESP_LOGI(TAG, "No server (%d failures): %s · RAM free: internal %u, PSRAM %u, LVGL %u of %u",
+                 f.failures, rules::CauseName(cause),
+                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
+                 static_cast<unsigned>(mon.free_size), static_cast<unsigned>(mon.total_size));
+        noserver_key_ = key;
+        noserver_retry_ = f.retry_left_s;
+        return;
+    }
+    if (f.retry_left_s != noserver_retry_) {
+        noserver_retry_ = f.retry_left_s;
+        ui_.SetNoServerRetry(retry.c_str());
     }
 }
 
@@ -1087,6 +1258,7 @@ void LatiddoDisplay::IdleTick() {
         latiddo_report::BootTick(app.GetDeviceState() == kDeviceStateIdle, app.GetAudioService().IsWakeWordRunning());
     }
     WifiSetupTick();
+    NoServerTick();
     WatchWifi();
     WatchSilence();
     TakeActivityNotice();

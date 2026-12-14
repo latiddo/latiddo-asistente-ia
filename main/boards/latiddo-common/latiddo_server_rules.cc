@@ -1,6 +1,7 @@
 #include "latiddo_server_rules.h"
 
 #include <cctype>
+#include <cstdlib>
 
 namespace latiddo_server_rules {
 
@@ -155,6 +156,154 @@ const char* ServiceName(bool custom) {
 
 const char* ActivationLine(bool custom) {
     return custom ? "Regístralo en tu servidor" : "Regístralo en xiaozhi.me";
+}
+
+// ---------------------------------------------------------------- «No encuentro mi servidor» (0.6.30)
+
+ErrorKind ParseError(const std::string& detail, int* http_status, int* native) {
+    *http_status = 0;
+    *native = 0;
+    const size_t open = detail.rfind('(');
+    if (open == std::string::npos) {
+        return ErrorKind::kOther;
+    }
+    const size_t close = detail.find(')', open);
+    std::string inside = detail.substr(open + 1, close == std::string::npos ? std::string::npos : close - open - 1);
+    std::string name = inside;
+    const size_t comma = inside.find(',');
+    if (comma != std::string::npos) {
+        name = inside.substr(0, comma);
+        const size_t eq = inside.find("native=", comma);
+        if (eq != std::string::npos) {
+            *native = std::atoi(inside.c_str() + eq + 7);
+        }
+    }
+    name = Trim(name);
+    if (name == "dns_failed") return ErrorKind::kDns;
+    if (name == "connect_failed") return ErrorKind::kConnect;
+    if (name == "timeout") return ErrorKind::kTimeout;
+    if (name == "tls_failed") return ErrorKind::kTls;
+    if (name == "protocol_error") return ErrorKind::kProtocol;
+    if (name == "invalid_argument") return ErrorKind::kInvalid;
+    if (name == "http_failed") {
+        // "HTTP request failed 404 (http_failed)": the number before the parenthesis
+        size_t end = open;
+        while (end > 0 && detail[end - 1] == ' ') end--;
+        size_t start = end;
+        while (start > 0 && std::isdigit(static_cast<unsigned char>(detail[start - 1]))) start--;
+        if (start < end) {
+            *http_status = std::atoi(detail.substr(start, end - start).c_str());
+        }
+        return ErrorKind::kHttp;
+    }
+    return ErrorKind::kOther;
+}
+
+bool NeedsDnsProbe(ErrorKind kind, bool custom) {
+    return kind == ErrorKind::kDns && custom;
+}
+
+Cause Classify(ErrorKind kind, int native, int http_status, bool wifi_up, bool custom, int probe) {
+    if (!wifi_up) {
+        return Cause::kNoWifi;
+    }
+    switch (kind) {
+        case ErrorKind::kDns:
+            // xiaozhi.me's name not resolving: the home network has no internet (or no DNS); yours
+            // not resolving while releases.latiddo.com does: the name is wrong
+            if (!custom || probe == 0) {
+                return Cause::kNoInternet;
+            }
+            return probe == 1 ? Cause::kBadAddress : Cause::kNoAnswer;
+        case ErrorKind::kConnect:
+            // the connection failed while opening it: a reset then is a refusal (seen on the DIY:
+            // native=104 against a closed port of the router)
+            return native == kEconnrefused || native == kEconnreset ? Cause::kRefused : Cause::kNoAnswer;
+        case ErrorKind::kHttp:
+            if (http_status >= 400 && http_status < 500) return Cause::kBadPath;
+            if (http_status >= 500 && http_status < 600) return Cause::kServerError;
+            return Cause::kNotXiaozhi;  // a 2xx/3xx that is not 200: not an OTA
+        case ErrorKind::kTls:
+            return Cause::kTls;
+        case ErrorKind::kProtocol:
+            return Cause::kNotXiaozhi;
+        case ErrorKind::kInvalid:
+            return Cause::kBadAddress;
+        default:
+            return Cause::kNoAnswer;
+    }
+}
+
+const char* CauseName(Cause c) {
+    switch (c) {
+        case Cause::kNoWifi: return "no_wifi";
+        case Cause::kNoInternet: return "no_internet";
+        case Cause::kBadAddress: return "bad_address";
+        case Cause::kBadPath: return "bad_path";
+        case Cause::kRefused: return "refused";
+        case Cause::kNoAnswer: return "no_answer";
+        case Cause::kServerError: return "server_error";
+        case Cause::kNotXiaozhi: return "not_xiaozhi";
+        case Cause::kTls: return "tls";
+        default: return "";
+    }
+}
+
+std::string ScreenLine(Cause c, bool custom, int http_status) {
+    switch (c) {
+        case Cause::kNoWifi: return "Sin WiFi";
+        case Cause::kNoInternet: return "Sin internet";
+        case Cause::kBadAddress: return "Dirección no encontrada";
+        case Cause::kBadPath: return "Ruta incorrecta (" + std::to_string(http_status) + ")";
+        case Cause::kRefused: return "Conexión rechazada";
+        case Cause::kServerError: return "Error " + std::to_string(http_status) + " del servidor";
+        case Cause::kNotXiaozhi: return "No es un servidor Xiaozhi";
+        case Cause::kTls: return "Falla la conexión segura";
+        default: return custom ? "Tu servidor no responde" : "xiaozhi.me no responde";
+    }
+}
+
+std::string PortalText(Cause c, bool custom, int http_status, const std::string& host) {
+    const std::string who = custom ? "Tu servidor" : "xiaozhi.me";
+    const std::string at = host.empty() ? "esa dirección" : host;
+    switch (c) {
+        case Cause::kNoWifi: return "Latiddo se ha quedado sin WiFi.";
+        case Cause::kNoInternet: return "Tu red no tiene internet (o su DNS no responde).";
+        case Cause::kBadAddress: {
+            // the name alone, without its port
+            std::string name = host.empty() ? "esa dirección" : host;
+            if (!name.empty() && name[0] != '[' && name.find(':') != std::string::npos) {
+                name.resize(name.find(':'));
+            }
+            return "El nombre " + name + " no existe: revisa la dirección.";
+        }
+        case Cause::kBadPath:
+            return who + " contesta, pero no en esa ruta (error " + std::to_string(http_status) +
+                   "): suele ser /xiaozhi/ota/.";
+        case Cause::kRefused:
+            return "Puerto cerrado en " + at + ": revisa el puerto (suele ser 8003) y que el servidor esté en marcha.";
+        case Cause::kServerError: return who + " contesta con un fallo interno (error " + std::to_string(http_status) + ").";
+        case Cause::kNotXiaozhi: return at + " contesta, pero no como el OTA de un servidor Xiaozhi.";
+        case Cause::kTls: return "No se puede abrir la conexión https con " + at + ".";
+        case Cause::kNone: return "";
+        default: return who + " no responde.";
+    }
+}
+
+bool ShowNoServer(int failures_in_a_row) {
+    return failures_in_a_row >= kNoServerAfter;
+}
+
+std::string RetryLine(int seconds_left) {
+    if (seconds_left <= 0) {
+        return "Reintentando...";
+    }
+    return "Reintento en " + std::to_string(seconds_left) + " s...";
+}
+
+int64_t RetryNowAt(int64_t failed_at_s, int64_t now_s) {
+    const int64_t earliest = failed_at_s + kMinRetryGapS;
+    return now_s > earliest ? now_s : earliest;
 }
 
 const char* ResultName(Result r) {

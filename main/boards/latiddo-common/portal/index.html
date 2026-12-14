@@ -335,13 +335,17 @@ background:var(--panel2);color:var(--text);cursor:pointer;font-size:13px;font-we
 .ws-key{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .ws-key code{font-size:15px;letter-spacing:.08em;color:var(--text);background:var(--panel2);padding:8px 12px;border-radius:11px}
 .ws-key input{flex:1;min-width:180px}
+/* 0.6.30: «No encuentro mi servidor», under the header on every page (the whole sentence on a phone, no hover) */
+.srv-alert{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,176,0,.10);border:1px solid rgba(255,176,0,.35);font-size:13.5px}
+.srv-alert b{color:var(--habit)}.srv-alert p{margin:4px 0 8px;color:var(--text)}.srv-alert .soft{min-height:32px}
+.srv-alert .ws-res{display:inline;margin-left:8px;font-size:12.5px}
 .ws-res{margin-top:10px;font-size:13.5px;font-weight:700}.ws-res.ok{color:var(--ok)}.ws-res.err{color:#ff8f8f}
 /* 0.6.20: Ajustes → Avanzado → Servidor de la IA, and its dialog (before the click on Latiddo) */
 .dlg{max-width:440px;width:calc(100% - 40px);border:1px solid var(--line2);border-radius:18px;background:var(--panel);color:var(--text);padding:20px 22px}
 .dlg::backdrop{background:rgba(0,0,0,.6)}.dlg h3{margin:0 0 8px;font-size:17px}.dlg p{margin:0;line-height:1.5;font-size:14px}
 .ws-warn{margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,176,0,.10);color:var(--text);font-size:13.5px}
 #ws-seg{margin-top:4px}
-#ws-card a{color:var(--cyan)}
+#ws-card a,#tg-card a{color:var(--cyan)}
 .ws-get{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
 .ws-usage{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--panel2);font-size:13.5px;color:var(--text)}
 .ws-usage .ws-line+.ws-line{margin-top:4px}.ws-usage .ws-line.old{color:var(--muted)}
@@ -579,6 +583,8 @@ body.fit .wx .big{font-size:24px}
       <a href="#listas" data-view="listas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/></svg><span class="nl">Listas</span></a>
       <a href="#ajustes" data-view="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nl">Ajustes</span></a>
     </nav>
+    <div class="srv-alert hidden" id="srv-alert" role="status"><b id="srv-alert-h"></b><p id="srv-alert-t"></p>
+      <button class="soft" type="button" id="srv-retry">Reintentar ahora</button><span class="ws-res hidden" id="srv-retry-res" aria-live="polite"></span></div>
   </header>
 
   <main class="main">
@@ -851,7 +857,7 @@ body.fit .wx .big{font-size:24px}
             <li>Claude Code instalado y con la sesión iniciada con tu cuenta de claude.ai.</li>
             <li>Python 3 (3.8 o posterior).</li>
           </ul>
-          <p class="note">Si falta algo, el instalador te lo dice y te ofrece instalarlo. Solo instala algo si escribes s (o y).</p>
+          <p class="note">Si falta algo, el instalador te lo dice. En Windows te ofrece instalar Python y Claude Code; en macOS y Linux, solo Claude Code. Solo instala algo si escribes s.</p>
         </div>
 
         <h3>Windows</h3>
@@ -863,7 +869,7 @@ body.fit .wx .big{font-size:24px}
         <ol start="3">
           <li>Cuando pregunte «¿Continuar? [s/N]», escribe s y pulsa Enter. Espera al mensaje final, «Hecho. Latiddo se actualizará cada 2 min.» Tu primer dato sale aquí en menos de 2 minutos.</li>
         </ol>
-        <div class="help"><b class="ht">Si falta Python 3</b><ul><li>El instalador te ofrece instalarlo con winget (escribe y).</li><li>Si no funciona: instálalo desde python.org (marca "Add python.exe to PATH") o ejecuta <code>winget install -e --id Python.Python.3.12</code>.</li><li>Después abre una ventana nueva de PowerShell y vuelve a ejecutar el comando.</li></ul></div>
+        <div class="help"><b class="ht">Si falta Python 3</b><ul><li>El instalador te ofrece instalarlo con winget (escribe s).</li><li>Si no funciona: instálalo desde python.org (marca "Add python.exe to PATH") o ejecuta <code>winget install -e --id Python.Python.3.12</code>.</li><li>Después abre una ventana nueva de PowerShell y vuelve a ejecutar el comando.</li></ul></div>
 
         <h3>macOS / Linux</h3>
         <ol>
@@ -871,10 +877,13 @@ body.fit .wx .big{font-size:24px}
           <li>Haz clic en Copiar, pega el comando y pulsa Enter. Cuando pregunte «¿Continuar? [s/N]», escribe s y pulsa Enter.</li>
         </ol>
         <div class="cmd"><code id="cl-nix">-</code><button class="soft" type="button" data-copy="cl-nix">Copiar</button></div>
+        <div class="help"><b class="ht">Si falta Python 3</b><ul><li>En macOS y Linux el instalador no instala Python: te dice cómo instalarlo.</li><li>macOS: desde python.org, con Homebrew (<code>brew install python</code>) o con <code>xcode-select --install</code>.</li><li>Linux: <code>sudo apt install python3</code> (Debian, Ubuntu) o <code>sudo dnf install python3</code> (Fedora).</li></ul></div>
+        <p class="note hidden" id="cl-ipnote"></p>
 
         <details class="adv">
           <summary>Avanzado</summary>
           <p class="note">Usa esto si prefieres no ejecutar un comando que descarga código o si quieres usar tu propia copia de los scripts.</p>
+          <p class="note">Puedes comparar estos scripts con los del <a href="https://github.com/latiddo/latiddo-puente" target="_blank" rel="noopener noreferrer">repositorio público</a>.</p>
           <h3>Windows</h3>
           <ol>
             <li>Crea una carpeta (por ejemplo <code>latiddo</code> en Documentos) y guarda en ella los dos scripts: clic derecho en cada enlace y elige Guardar enlace como. <a href="https://releases.latiddo.com/pulse/bridge/latiddo_usage_poll.py" target="_blank" rel="noopener">latiddo_usage_poll.py</a> y <a href="https://releases.latiddo.com/pulse/bridge/latiddo_statusline.py" target="_blank" rel="noopener">latiddo_statusline.py</a>.</li>
@@ -882,13 +891,13 @@ body.fit .wx .big{font-size:24px}
           </ol>
           <div class="cmd"><code id="cl-adv">-</code><button class="soft" type="button" data-copy="cl-adv">Copiar</button></div>
           <ol start="3">
-            <li>Haz clic en Copiar, pégalo en PowerShell y pulsa Enter. Cuando pregunte «¿Continuar? [s/N]», escribe s y pulsa Enter.</li>
+            <li>Haz clic en Copiar, pégalo en PowerShell y pulsa Enter (si <code>py</code> no funciona, cambia <code>py -3</code> por <code>python</code>). Cuando pregunte «¿Continuar? [s/N]», escribe s y pulsa Enter.</li>
             <li>Espera a «Hecho. Latiddo se actualizará cada 2 min.» Tu primer dato sale aquí en menos de 2 minutos.</li>
           </ol>
           <h3>macOS / Linux</h3>
           <ol>
             <li>Crea una carpeta y guarda en ella los dos scripts: clic derecho en cada enlace y elige Guardar enlace como (o Descargar archivo enlazado). <a href="https://releases.latiddo.com/pulse/bridge/latiddo_usage_poll.py" target="_blank" rel="noopener">latiddo_usage_poll.py</a> y <a href="https://releases.latiddo.com/pulse/bridge/latiddo_statusline.py" target="_blank" rel="noopener">latiddo_statusline.py</a>.</li>
-            <li>Abre Terminal en esa carpeta (macOS: clic derecho en la carpeta &gt; Nuevo terminal en la carpeta).</li>
+            <li>Abre Terminal en esa carpeta. En macOS: abre la carpeta en Finder; si no ves la barra de ruta abajo, elige Ver &gt; Mostrar barra de ruta. Con la tecla Control pulsada, haz clic en la carpeta de la barra de ruta y elige Abrir en Terminal (<a href="https://support.apple.com/es-es/guide/terminal/trmlb20c7888/mac" target="_blank" rel="noopener noreferrer">guía de Apple</a>).</li>
           </ol>
           <div class="cmd"><code id="cl-adv-nix">-</code><button class="soft" type="button" data-copy="cl-adv-nix">Copiar</button></div>
           <ol start="3">
@@ -896,9 +905,11 @@ body.fit .wx .big{font-size:24px}
             <li>Espera a «Hecho. Latiddo se actualizará cada 2 min.» Tu primer dato sale aquí en menos de 2 minutos.</li>
           </ol>
           <p class="note">Añade <code>--with-statusline</code> a cualquiera de estos comandos para ver también los límites en la línea de estado de Claude Code.</p>
-          <p class="note">Para desinstalarlo, ejecuta <code>python latiddo_usage_poll.py --remove</code> dentro de:</p>
-          <p class="note">Windows: <code>%LOCALAPPDATA%\Latiddo</code></p>
-          <p class="note">macOS / Linux: <code>~/.local/share/latiddo</code></p>
+          <p class="note">Para desinstalarlo:</p>
+          <div class="cmd-os">Windows (PowerShell; si <code>py</code> no funciona, usa <code>python</code>)</div>
+          <div class="cmd"><code id="cl-rm-win">py -3 "$env:LOCALAPPDATA\Latiddo\latiddo_usage_poll.py" --remove</code><button class="soft" type="button" data-copy="cl-rm-win">Copiar</button></div>
+          <div class="cmd-os">macOS / Linux</div>
+          <div class="cmd"><code id="cl-rm-nix">python3 ~/.local/share/latiddo/latiddo_usage_poll.py --remove</code><button class="soft" type="button" data-copy="cl-rm-nix">Copiar</button></div>
         </details>
       </div>
       </div>
@@ -916,9 +927,9 @@ body.fit .wx .big{font-size:24px}
       <div class="card cl-set">
         <div class="eyebrow">Puente</div>
         <h3 style="margin-top:0">Ajustes del puente</h3>
-        <div class="help"><b class="ht">Dónde se cambian</b><ul><li>En el ordenador del puente, no aquí: tus Latiddo (hasta 4) y sus direcciones, a qué aparatos envía (Pulse, Latiddo o los dos), si se ve el nombre del proyecto y el idioma.</li></ul><b class="ht">Cómo abrirlos</b><ul><li>Windows: menú Inicio, <b>«Latiddo · Ajustes del puente»</b>.</li><li>macOS: la app con ese nombre, en la carpeta Aplicaciones de tu usuario.</li><li>Linux: el menú de aplicaciones.</li><li>Si ya la abriste con el acceso directo: <a href="http://127.0.0.1:8737/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8737</a>. Solo en el ordenador del puente (no desde el móvil ni desde otro ordenador); se cierra sola 15 min después de cerrar la pestaña.</li></ul><b class="ht">Si no lo ves</b><ul><li>Si tu puente es anterior al 1.3.0, no lo tendrás: vuelve a instalarlo (<a href="https://github.com/latiddo/latiddo-puente" target="_blank" rel="noopener noreferrer">descárgalo aquí</a>) o usa el comando.</li></ul></div>
-        <div class="cmd-os">Windows (PowerShell)</div>
-        <div class="cmd"><code id="cl-set-win">python "$env:LOCALAPPDATA\Latiddo\latiddo_usage_poll.py" --settings</code><button class="soft" type="button" data-copy="cl-set-win">Copiar</button></div>
+        <div class="help"><b class="ht">Dónde se cambian</b><ul><li>En el ordenador del puente, no aquí: tus Latiddo (hasta 4) y sus direcciones, a qué aparatos envía (Pulse, Latiddo o los dos), si se ve el nombre del proyecto y el idioma.</li></ul><b class="ht">Cómo abrirlos</b><ul><li>Windows: menú Inicio, <b>«Latiddo · Ajustes del puente»</b>.</li><li>macOS: la app con ese nombre, en la carpeta Aplicaciones de tu usuario.</li><li>Linux: el menú de aplicaciones.</li><li>Si ya la abriste con el acceso directo: <a href="http://127.0.0.1:8737/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8737</a>. Solo en el ordenador del puente (no desde el móvil ni desde otro ordenador); se cierra sola 15 min después de cerrar la pestaña.</li></ul><b class="ht">Si no lo ves</b><ul><li>Si tu puente es anterior al 1.3.0, no tendrás el acceso directo: usa el comando.</li><li>Si es anterior al 1.2.0, tampoco tiene ajustes: vuelve a instalarlo (<a href="https://github.com/latiddo/latiddo-puente" target="_blank" rel="noopener noreferrer">descárgalo aquí</a>).</li></ul></div>
+        <div class="cmd-os">Windows (PowerShell; si <code>py</code> no funciona, usa <code>python</code>)</div>
+        <div class="cmd"><code id="cl-set-win">py -3 "$env:LOCALAPPDATA\Latiddo\latiddo_usage_poll.py" --settings</code><button class="soft" type="button" data-copy="cl-set-win">Copiar</button></div>
         <div class="cmd-os">macOS / Linux</div>
         <div class="cmd"><code id="cl-set-nix">python3 ~/.local/share/latiddo/latiddo_usage_poll.py --settings</code><button class="soft" type="button" data-copy="cl-set-nix">Copiar</button></div>
         <p class="note"><a href="https://github.com/latiddo/latiddo-puente" target="_blank" rel="noopener noreferrer">Ver el código del puente ↗</a></p>
@@ -953,7 +964,8 @@ body.fit .wx .big{font-size:24px}
             <li>Con «Recordatorios» marcado en Avisos, cuando suene uno te llega un mensaje: ✓ Hecho lo quita también de Latiddo y ⏰ 10 min te lo vuelve a recordar. Si lo ves antes en Latiddo, el mensaje lo dice. Sin internet, Latiddo guarda hasta 5 avisos y los manda al volver.</li>
             <li>Un bot para cada Latiddo: si tienes dos, crea dos bots.</li>
             <li>Latiddo contesta mientras esté encendido y con internet; lo que le escribas mientras tanto lo contesta al volver.</li>
-            <li>Por ahora solo en chats privados: los IDs de grupo (negativos) se guardan, pero aún no les contesta.</li></ul></div>
+            <li>Por ahora solo en chats privados: los IDs de grupo (negativos) se guardan, pero aún no les contesta.</li>
+            <li>Logo para tu bot: <a href="https://latiddo.com/descargas/latiddo-bot-telegram.png" target="_blank" rel="noopener noreferrer">descargar</a>. En @BotFather escribe <code>/setuserpic</code>, elige tu bot y envíale la imagen.</li></ul></div>
           <p class="note">El token se guarda en Latiddo y nunca se muestra entero, ni aquí ni en /api.</p>
         </div>
       </div>
@@ -1235,6 +1247,8 @@ function demo(path,opt){
       notes:["Listas: la compra y las tareas, también por voz","El chat entiende «apunta leche»","Arreglos en el modo viaje"],
       size:4410000,pct:demoOta.pct,error:"",slot:"ota_0",slot_size:5505024,rolled_back:null,pending:/ota=pending/.test(location.search)&&Date.now()-demoT0<9000,previous:/ota=back/.test(location.search)?"0.6.6":null}}
   if(path==="/api/settings"&&opt&&opt.method==="POST"&&typeof JSON.parse(opt.body).server==="string")return demoSrvPost(JSON.parse(opt.body).server);
+  if(path==="/api/settings"&&opt&&opt.method==="POST"&&JSON.parse(opt.body).server_retry){
+    demoRetryAt=Date.now()+4000;return{ok:true,message:"Reintenta en 4 s (como mucho uno cada 10 s).",server:demoSrv()}}
   if(path==="/api/settings"&&opt&&opt.method==="POST"&&"buttons" in JSON.parse(opt.body)){demoKeys=JSON.parse(opt.body).buttons;return{ok:true,message:"Botones: "+demoKeys+". Latiddo se reinicia para aplicarlo."}}
   if(path==="/api/settings"&&opt&&opt.method==="POST"&&"battery_fitted" in JSON.parse(opt.body)){demoFit=JSON.parse(opt.body).battery_fitted;return{ok:true,message:(demoFit?"Batería: sí.":"Sin batería · por USB.")+" Latiddo se reinicia para aplicarlo."}}
   if(path==="/api/settings"&&opt&&opt.method==="POST"){demoListen=JSON.parse(opt.body).listen_on_battery;
@@ -1275,7 +1289,8 @@ function demo(path,opt){
     timers:[{id:1,label:"pasta",seconds:600,left:412,due:false}],ringing:[],reminders:rems,
     focus:{active:/focus=1/.test(location.search),phase:"work",title:"Focus · bloque 2",prompt:"",left:14*60+32,total:25*60}},clock);
 }
-// 0.6.20: the AI's server in the demo: ?demo&server=own (yours, at home) or =bad (yours, «no contesta»).
+// 0.6.20: the AI's server in the demo: ?demo&server=own (yours, at home) or =bad (yours, «no contesta»;
+// 0.6.30: &why=refused, bad_path... for the cause, no_internet by default).
 // «Cambiar de servidor»: «¿Cambiar de servidor?» on Latiddo; the demo clicks «sí» after 6 s
 const demoS={own:/server=(own|bad)/.test(location.search),url:"http://192.168.1.20:8003/xiaozhi/ota/",req:0,result:"none",until:0,next:""};
 function demoSrv(){
@@ -1284,7 +1299,21 @@ function demoSrv(){
   return Object.assign({custom:demoS.own,label:demoS.own?"Servidor propio":"Nube",service:demoS.own?"Servidor propio":"xiaozhi.me",
     protocol:demoS.own?"websocket":"mqtt",ok:!/server=bad/.test(location.search),pending:demoS.result==="pending",
     left:demoS.result==="pending"?Math.max(0,Math.round((demoS.until-Date.now())/1000)):0,request:demoS.req,result:demoS.result},
-    demoS.own?{url:demoS.url,host:host,local:true}:{})}
+    demoS.own?{url:demoS.url,host:host,local:true}:{},/server=bad/.test(location.search)?demoWhy(host):{})}
+// the firmware's words (latiddo_server_rules ScreenLine / PortalText)
+const DEMO_WHY={no_internet:["Sin internet","Tu red no tiene internet (o su DNS no responde)."],
+  bad_address:["Dirección no encontrada","El nombre HOST no existe: revisa la dirección."],
+  bad_path:["Ruta incorrecta (404)","Tu servidor contesta, pero no en esa ruta (error 404): suele ser /xiaozhi/ota/."],
+  refused:["Conexión rechazada","Puerto cerrado en HOST: revisa el puerto (suele ser 8003) y que el servidor esté en marcha."],
+  no_answer:["Tu servidor no responde","Tu servidor no responde."],
+  server_error:["Error 502 del servidor","Tu servidor contesta con un fallo interno (error 502)."],
+  not_xiaozhi:["No es un servidor Xiaozhi","HOST contesta, pero no como el OTA de un servidor Xiaozhi."],
+  tls:["Falla la conexión segura","No se puede abrir la conexión https con HOST."]};
+let demoRetryAt=0;
+function demoWhy(host){
+  const why=(location.search.match(/why=(\w+)/)||[])[1]||"no_internet",w=DEMO_WHY[why]||DEMO_WHY.no_answer;
+  const left=demoRetryAt?Math.max(0,Math.round((demoRetryAt-Date.now())/1000)):40-Math.floor(Date.now()/1000)%40;
+  return{why:why,why_short:w[0],why_text:w[1].replace("HOST",host||"esa dirección"),retry:left,failures:3}}
 function demoSrvPost(url){
   url=url.trim();
   if(!url){demoS.own=false;demoS.result="none";return{ok:true,message:"Vuelve a xiaozhi.me. Latiddo se reinicia para aplicarlo."}}
@@ -1326,7 +1355,8 @@ async function loadStatus(){
   try{const s=await api("/api/status");st=s;skew=s.now-Date.now()/1000;got=Date.now();
     $("dot").className="dot";
     let t="En línea · "+s.state_text;if(s.silence)t+=" · Silencio";$("state").textContent=t;
-    $("state").dataset.state=s.state_text+(s.silence?" · Silencio":"");  // for fitHeader (0.6.20)
+    // for fitHeader (0.6.20); 0.6.30: «Sin servidor» while the check at start-up fails (not «Activando»)
+    $("state").dataset.state=(s.server&&s.server.why?"Sin servidor":s.state_text)+(s.silence?" · Silencio":"");
     renderSrvHeader();renderChatHead();
     $("clock").textContent=s.clock?s.time:"--:--";
     $("k-sil").classList.toggle("on",s.silence);$("k-sil").querySelector("span").textContent=s.silence?"Silencio "+s.silence_min+" min":"Silencio";
@@ -1424,7 +1454,7 @@ function clRing(p,name,reset){const r=37,c=2*Math.PI*r,on=p!=null,off=c*(1-Math.
     '</svg><b>'+(on?p+"%":"—")+'</b></div><div class="tx"><span>'+name+'</span>'+(on?'<strong>Se reinicia en <i>'+esc(reset)+'</i></strong>':'')+'</div></div>'}
 function renderClaude(c){
   if(!c){$("c-live").textContent="";
-    $("t-claude").innerHTML='<div class="cl-rings">'+clRing(null,"Sesión (5 h)")+clRing(null,"Semanal")+'</div><div class="cl-none">Sin datos del puente</div>';return}
+    $("t-claude").innerHTML='<div class="cl-rings">'+clRing(null,"Sesión (5 h)")+clRing(null,"Semanal")+'</div><div class="cl-none">Sin datos del puente. Comprueba que Claude Code tiene la sesión iniciada y vuelve a ejecutar el instalador.</div>';return}
   $("c-live").className="live "+(c.live?"on":"old");$("c-live").textContent=c.live?"● en vivo":c.age;
   $("t-claude").innerHTML='<div class="cl-rings">'+clRing(c.session,"Sesión (5 h)",fmtDur(c.session_left_s))+
     clRing(c.week,"Semanal",fmtDur(c.week_left_s))+'</div>';
@@ -1975,7 +2005,7 @@ function renderBatteryLog(j){
   const mk=(name,t,extra)=>'<div>'+name+'<b>'+(t?hm(t)+(extra||""):"—")+'</b></div>';
   // Último apagado: between the last entry before it and the first one after start-up (the log
   // writes every 5 min, so it went off at some point in between), and why it started again
-  const why={power_on:"Estuvo apagado (batería, botón o corte)",restart:"Reinicio (portal, actualización o Wi-Fi)",
+  const why={power_on:"Estuvo apagado (batería, botón o corte)",restart:"Reinicio (portal, actualización o WiFi)",
              fault:"Fallo: se reinició solo",brownout:"Bajón de tensión: se reinició",other:"Se reinició"};
   const off=j&&j.last_off&&j.back_on?'<div>Último apagado<b>'+hm(j.last_off)+' → '+hm(j.back_on)+'</b><small>'+
     (why[j.off_reason]||"Hueco en el registro")+'</small></div>':'<div>Último apagado<b>—</b></div>';
@@ -2002,7 +2032,7 @@ function fmtAgo(s){
 function cmpVer(a,b){const x=String(a).split("."),y=String(b).split(".");
   for(let i=0;i<Math.max(x.length,y.length);i++){const d=(parseInt(x[i],10)||0)-(parseInt(y[i],10)||0);if(d)return d<0?-1:1}return 0}
 function renderClaudeTab(){
-  const c=st.claude,ip=(st.wifi&&st.wifi.ip)||"<IP de Latiddo>";
+  const c=st.claude,ip=(st.wifi&&st.wifi.ip)||"",addr=st.host||ip||"<IP de Latiddo>";
   const state=!c?"Esperando":c.live?"Activo":"Sin datos recientes";
   $("cl-status").textContent=state;$("cl-status").className=!c?"":c.live?"on":"old";
   $("cl-host").textContent=st.host||"—";
@@ -2013,10 +2043,13 @@ function renderClaudeTab(){
   $("cl-fable-chip").classList.toggle("hidden",fable<0);$("cl-fable").textContent=fable+"%";
   $("cl-reset").textContent=c?fmtDur(c.session_left_s):"—";
   $("cl-reset-w").textContent=c?fmtDur(c.week_left_s):"—";
-  const cmds={"cl-win":"& ([scriptblock]::Create((irm "+BRIDGE_URL+"/install.ps1))) --robot "+ip,
-    "cl-nix":"curl -fsSL "+BRIDGE_URL+"/install.sh | sh -s -- --robot "+ip,
-    "cl-adv":"python latiddo_usage_poll.py --setup --robot "+ip,
-    "cl-adv-nix":"python3 latiddo_usage_poll.py --setup --robot "+ip};
+  const cmds={"cl-win":"& ([scriptblock]::Create((irm "+BRIDGE_URL+"/install.ps1))) --robot "+addr,
+    "cl-nix":"curl -fsSL "+BRIDGE_URL+"/install.sh | sh -s -- --robot "+addr,
+    "cl-adv":"py -3 latiddo_usage_poll.py --setup --robot "+addr,
+    "cl-adv-nix":"python3 latiddo_usage_poll.py --setup --robot "+addr};
+  // 0.6.30: the .local name first (it survives a new IP); the IP as the fallback
+  const ipNote=st.host&&ip?"Si el instalador no encuentra "+st.host+", cambia ese nombre por la IP: "+ip+".":"";
+  $("cl-ipnote").textContent=ipNote;$("cl-ipnote").classList.toggle("hidden",!ipNote);
   cmds["cl-br-win"]=cmds["cl-win"];cmds["cl-br-nix"]=cmds["cl-nix"];
   for(const id in cmds)if($(id).textContent!==cmds[id])$(id).textContent=cmds[id];
   // the bridge: outdated (latest.json) or of unknown version (bridges before 1.1.0)
@@ -2209,7 +2242,12 @@ function wsUsageHtml(){
 const srvOwn=()=>!!(st&&st.server&&st.server.custom);
 const srvName=()=>srvOwn()?"tu servidor":"xiaozhi.me";
 let srvBusy=false;
+// 0.6.30: why the check at start-up fails: server.why_short, the same words as on Latiddo's screen
+// («Conexión rechazada»); server.why_text, what to check
+const srvWhy=sv=>sv.why_short||"No contesta";
+const srvRetry=sv=>sv.retry>0?"reintenta en "+sv.retry+" s":"reintentando…";
 function srvConn(sv){
+  if(sv.why)return srvWhy(sv)+" · "+srvRetry(sv);
   const p=sv.protocol==="websocket"?"WebSocket":sv.protocol==="mqtt"?"MQTT":"";
   const ok=sv.ok===false?"no contesta":sv.ok===true?"contesta":"comprobando…";
   return (p?p+" · ":"")+ok}
@@ -2222,9 +2260,15 @@ function renderSrvHeader(){
   if(!sv){e.textContent="";e.className="srv";return}
   const bad=sv.ok===false;
   // «· Nube» / «· Servidor propio» (a phone: «· Tu servidor»); not answering, everywhere «· No contesta» in amber
-  e.innerHTML=bad?'<span class="srv-n">No contesta</span>':'<span class="srv-l">'+esc(sv.label)+'</span><span class="srv-s">'+(sv.custom?"Tu servidor":"Nube")+'</span>';
+  // (0.6.30: the cause in a few words, «· Puerto cerrado»; the whole sentence in the title and in Avanzado)
+  e.innerHTML=bad?'<span class="srv-n">'+esc(srvWhy(sv))+'</span>':'<span class="srv-l">'+esc(sv.label)+'</span><span class="srv-s">'+(sv.custom?"Tu servidor":"Nube")+'</span>';
   $("dot").className="dot"+(bad?" warn":"");
-  $("state").parentNode.title="En línea · "+($("state").dataset.state||"")+" · "+(sv.custom?"Servidor propio":"xiaozhi.me")+(bad?": no contesta":"");
+  $("state").parentNode.title="En línea · "+($("state").dataset.state||"")+" · "+(sv.custom?"Servidor propio":"xiaozhi.me")+
+    (sv.why?": "+(sv.why_text||srvWhy(sv))+" Latiddo "+srvRetry(sv)+".":bad?": no contesta":"");
+  // the whole sentence under the header, on every page (a phone has no hover), with «Reintentar ahora»
+  $("srv-alert").classList.toggle("hidden",!sv.why);
+  if(sv.why){$("srv-alert-h").textContent="No encuentro mi servidor: "+srvWhy(sv);
+    $("srv-alert-t").textContent=(sv.why_text?sv.why_text+" ":"")+"Latiddo "+srvRetry(sv)+".";}
   e.className="srv"+(sv.custom?" own":"")+(bad?" bad":"");
   fitHeader();  // after the class: it adds «lead»
   $("srv-back").classList.toggle("hidden",!sv.custom);
@@ -2244,6 +2288,13 @@ function srvAsk(title,text,go){return new Promise(res=>{const d=$("srv-dlg");
   const done=v=>{d.close();res(v)};$("srv-dlg-ok").onclick=()=>done(true);$("srv-dlg-no").onclick=()=>done(false);
   d.oncancel=e=>{e.preventDefault();done(false)};d.showModal()})}
 $("srv-url").addEventListener("input",e=>{e.target.dataset.typed="1"});
+// «Reintentar ahora» (0.6.30): the next check at once, at most one every 10 s (Latiddo says when)
+$("srv-retry").addEventListener("click",async()=>{
+  const r=$("srv-retry-res");let j;
+  try{j=await post("/api/settings",{server_retry:true})}catch(e){j={ok:false,error:"No se ha podido."}}
+  r.textContent=j.ok?j.message:(j.error||j.message||"No se ha podido.");r.className="ws-res "+(j.ok?"ok":"err");
+  if(j.server&&st){st.server=j.server;renderSrvHeader()}
+  setTimeout(()=>r.classList.add("hidden"),8000)});
 $("srv-go").addEventListener("click",async()=>{
   const url=$("srv-url").value.trim();$("srv-res").className="ws-res hidden";  // not the last answer
   if(!url){srvResult(false,"Escribe la dirección del OTA de tu servidor (por ejemplo http://192.168.1.20:8003/xiaozhi/ota/).");return}

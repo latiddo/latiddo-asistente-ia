@@ -1,4 +1,4 @@
-// Renders the three Wi-Fi setup screens (step 1, step 2, done) (latiddo_ui.cc, unchanged) into raw RGB565 files.
+// Renders the four Wi-Fi setup screens (step 1, step 2, connected while the setup ends, done) (latiddo_ui.cc, unchanged) into raw RGB565 files.
 #include <cstdio>
 #include <cstdint>
 #include "lvgl.h"
@@ -46,6 +46,9 @@ int main() {
     ui.ShowWifiStep2(lv_screen_active(), "Latiddo-A1B2");
     advance(d, 100);
     dump("wifi_p2.raw");
+    ui.ShowWifiDone(lv_screen_active(), true);
+    advance(d, 600);  // heartbeat at rest
+    dump("wifi_leaving.raw");
     ui.ShowWifiDone(lv_screen_active());
     advance(d, 600);  // heartbeat at rest
     dump("wifi_ok.raw");

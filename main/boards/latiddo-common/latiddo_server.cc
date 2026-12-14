@@ -1,12 +1,15 @@
 #include "latiddo_server.h"
 
 #include <atomic>
+#include <cerrno>
 #include <mutex>
 
 #include <esp_log.h>
 #include <esp_timer.h>
+#include <lwip/netdb.h>
 #include <nvs.h>
 #include <ota_url.h>
+#include <wifi_manager.h>
 
 #include "board.h"
 #include "display.h"
@@ -37,6 +40,29 @@ rules::Confirmation confirmation;
 std::atomic<int> check_ok{-1};
 std::atomic<int> channel_ok{-1};
 std::atomic<int> protocol{0};  // 0 not known, 1 MQTT, 2 WebSocket
+
+static_assert(ECONNREFUSED == rules::kEconnrefused, "the errno of a refused connection");
+static_assert(ECONNRESET == rules::kEconnreset, "the errno of a reset connection");
+
+// The failed OTA checks (0.6.30), under the mutex
+int failures = 0;
+rules::Cause cause = rules::Cause::kNone;
+int http_status = 0;
+int64_t retry_at_s = 0;
+int64_t failed_at_s = 0;
+bool retry_asked = false;  // «Reintentar ahora»: the wait ends at retry_at_s
+
+// releases.latiddo.com resolves (1) or not (0): only the name, nothing is sent to it
+int ProbeDns() {
+    struct addrinfo hints = {};
+    hints.ai_family = AF_INET;
+    struct addrinfo* result = nullptr;
+    const int ret = getaddrinfo(rules::kProbeHost, nullptr, &hints, &result);
+    if (result != nullptr) {
+        freeaddrinfo(result);
+    }
+    return ret == 0 ? 1 : 0;
+}
 
 int64_t NowS() {
     return esp_timer_get_time() / 1000000;
@@ -95,8 +121,47 @@ const char* ServiceName() {
     return rules::ServiceName(Custom());
 }
 
-void NoteCheck(bool ok) {
+void NoteCheck(bool ok, const std::string& detail, int retry_s) {
     check_ok = ok ? 1 : 0;
+    if (ok) {
+        std::lock_guard<std::mutex> lock(mutex);
+        failures = 0;
+        cause = rules::Cause::kNone;
+        http_status = 0;
+        return;
+    }
+    const bool custom = Custom();
+    int status = 0;
+    int native = 0;
+    const rules::ErrorKind kind = rules::ParseError(detail, &status, &native);
+    const bool wifi = WifiManager::GetInstance().IsConnected();
+    const int probe = wifi && rules::NeedsDnsProbe(kind, custom) ? ProbeDns() : -1;
+    const rules::Cause c = rules::Classify(kind, native, status, wifi, custom, probe);
+    std::lock_guard<std::mutex> lock(mutex);
+    failures++;
+    cause = c;
+    http_status = status;
+    failed_at_s = NowS();
+    retry_at_s = failed_at_s + retry_s;
+    retry_asked = false;
+    ESP_LOGW(TAG, "Check %d failed: %s%s", failures, rules::CauseName(c),
+             probe < 0 ? "" : probe ? " (releases.latiddo.com resolves)" : " (releases.latiddo.com does not resolve)");
+}
+
+Failure GetFailure() {
+    std::lock_guard<std::mutex> lock(mutex);
+    LoadLocked();
+    Failure f;
+    f.failures = failures;
+    f.cause = cause;
+    f.http_status = http_status;
+    f.custom = !url_in_use.empty();
+    if (f.custom) {
+        f.host = rules::HostPort(url_in_use);
+    }
+    const int64_t left = retry_at_s - NowS();
+    f.retry_left_s = left > 0 ? static_cast<int>(left) : 0;
+    return f;
 }
 
 void NoteProtocol(bool mqtt) {
@@ -105,6 +170,49 @@ void NoteProtocol(bool mqtt) {
 
 void NoteChannel(bool ok) {
     channel_ok = ok ? 1 : 0;
+}
+
+bool RequestRetry(std::string* message) {
+    int64_t at = 0;
+    int64_t now = 0;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (failures == 0 || check_ok.load() == 1) {
+            *message = "Latiddo no está esperando para reintentar.";
+            return false;
+        }
+        now = NowS();
+        at = rules::RetryNowAt(failed_at_s, now);
+        if (at < retry_at_s) {
+            retry_at_s = at;
+        }
+        at = retry_at_s;
+        retry_asked = true;
+    }
+    const int64_t left = at - now;
+    ESP_LOGI(TAG, "Retry asked: next check in %d s", static_cast<int>(left));
+    *message = left <= 0 ? "Reintentando ahora."
+                         : "Reintenta en " + std::to_string(left) + " s (como mucho uno cada " +
+                               std::to_string(rules::kMinRetryGapS) + " s).";
+    return true;
+}
+
+bool HandleRetryClick() {
+    std::string message;
+    if (!RequestRetry(&message)) {
+        return false;
+    }
+    ESP_LOGI(TAG, "Click: %s", message.c_str());
+    return true;
+}
+
+bool RetryNow() {
+    std::lock_guard<std::mutex> lock(mutex);
+    if (!retry_asked || NowS() < retry_at_s) {
+        return false;
+    }
+    retry_asked = false;
+    return true;
 }
 
 bool Request(const std::string& raw, std::string* message) {
@@ -186,7 +294,7 @@ bool HandleClick() {
         return true;
     }
     ESP_LOGI(TAG, "Change to %s confirmed on Latiddo: restarting", rules::HostPort(url).c_str());
-    Notice("Servidor cambiado. Me reinicio");
+    Notice("Servidor cambiado");  // whole in the bar (it restarts right after)
     latiddo_tuning::RestartSoon();
     return true;
 }
@@ -256,6 +364,16 @@ void AddStatus(cJSON* root) {
         cJSON_AddBoolToObject(s, "ok", false);
     } else if (check == 1) {
         cJSON_AddBoolToObject(s, "ok", true);
+    }
+    if (failures > 0 && check != 1) {
+        // why the OTA check failed, and when it tries again (0: under way)
+        const std::string host = custom ? rules::HostPort(url_in_use) : "";
+        cJSON_AddStringToObject(s, "why", rules::CauseName(cause));
+        cJSON_AddStringToObject(s, "why_short", rules::ScreenLine(cause, custom, http_status).c_str());
+        cJSON_AddStringToObject(s, "why_text", rules::PortalText(cause, custom, http_status, host).c_str());
+        const int64_t left = retry_at_s - now;
+        cJSON_AddNumberToObject(s, "retry", left > 0 ? static_cast<int>(left) : 0);
+        cJSON_AddNumberToObject(s, "failures", failures);
     }
     cJSON_AddBoolToObject(s, "pending", confirmation.pending());
     cJSON_AddNumberToObject(s, "left", confirmation.SecondsLeft(now));

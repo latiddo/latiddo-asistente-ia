@@ -2,6 +2,7 @@
 #define LATIDDO_DISPLAY_H
 
 #include <atomic>
+#include <memory>
 #include <string>
 
 #include <esp_event.h>
@@ -210,17 +211,36 @@ private:
     // Wi-Fi setup screens (LatiddoUi::ShowWifi / ShowWifiStep2 / ShowWifiDone). The Wi-Fi and IP
     // events (default event loop, registered once) only raise flags; WifiSetupTick (LVGL timer)
     // changes the screen: a phone joins the setup network -> step 2, nobody left -> step 1, the
+    // setup page's test works (WIFI_SETUP_EVENT) -> "¡Conectado!" with "Salgo de la
+    // configuración en un momento..." until the IP; the
     // robot gets an IP from the chosen network -> "¡Conectado!" for kWifiDoneMs, then the boot
     // screen ("Conectando...") or, if already in standby, the standard UI.
     static void OnWifiSetupEvent(void* arg, esp_event_base_t base, int32_t id, void* data);
     void WifiSetupTick();
     std::atomic<bool> wifi_ap_changed_{false};
     std::atomic<bool> wifi_got_ip_{false};
+    std::atomic<bool> wifi_test_ok_{false};  // WIFI_SETUP_TEST_OK: "¡Conectado!" until the IP
     bool wifi_events_on_ = false;
     uint32_t wifi_done_ms_ = 0;
     int wifi_phones_ = 0;                   // stations on the setup network (last count)
     uint32_t wifi_empty_since_ms_ = 0;      // last count taken
     std::string wifi_ssid_;
+
+    // «No encuentro mi servidor» (LatiddoUi::ShowNoServer, 0.6.30): the OTA check at start-up
+    // failed latiddo_server_rules::kNoServerAfter times in a row (latiddo_server::GetFailure).
+    // Never over the Wi-Fi setup or the activation code, nor in the travel mode; it goes with a
+    // good check (the boot screen, «Conectando...»), LOADING_PROTOCOL or the activation code.
+    // The face: sleepy.gif stopped at half its frames, prepared from the first failure, copied
+    // small (LatiddoUi::SetNoServerFace) and the GIF freed at once.
+    void NoServerTick();
+    void PrepareNoServerFace();
+    std::unique_ptr<LvglGif> noserver_gif_;
+    int noserver_frames_ = 0;
+    bool noserver_gif_stopped_ = false;  // set by its frame callback: copy it, free it (the tick)
+    uint32_t noserver_gif_since_ms_ = 0;  // not stopped in kNoServerFaceMs: the still heart
+    bool noserver_face_ready_ = false;   // copied (or none to be had)
+    std::string noserver_key_;    // what the screen shows (rebuilt when it changes)
+    int noserver_retry_ = -1;     // the seconds shown
 };
 
 #endif  // LATIDDO_DISPLAY_H

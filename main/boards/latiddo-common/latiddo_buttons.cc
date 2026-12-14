@@ -79,6 +79,9 @@ void DoubleClick() {
     if (latiddo_server::HandleDoubleClick()) {
         return;  // «¿Cambiar de servidor?»: no (0.6.20)
     }
+    if (latiddo_server::HandleRetryClick()) {
+        return;  // «No encuentro mi servidor»: as a click, never the info screens (0.6.30)
+    }
     if (latiddo_game::Click()) {
         return;  // «Reflejos»: as a click
     }
@@ -228,6 +231,9 @@ void MainClick() {
     }
     if (latiddo_server::HandleClick()) {
         return;  // «¿Cambiar de servidor?»: yes, saved and restarting (0.6.20); before everything
+    }
+    if (latiddo_server::HandleRetryClick()) {
+        return;  // the check at start-up fails: retry now, at most one every 10 s (0.6.30)
     }
     if (latiddo_game::Click()) {
         return;  // «Reflejos»: «Otra» on a result, else the click of the press that answered

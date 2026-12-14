@@ -872,6 +872,19 @@ esp_err_t SettingsPostHandler(httpd_req_t* req) {
         latiddo_server::AddStatus(root);
         return SendJson(req, Print(root));
     }
+    // «Reintentar ahora» (0.6.30): the check at start-up that fails, at once (at most one every 10 s)
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(json, "server_retry"))) {
+        cJSON_Delete(json);
+        std::string message;
+        if (!latiddo_server::RequestRetry(&message)) {
+            return SendError(req, "400 Bad Request", message);
+        }
+        cJSON* root = cJSON_CreateObject();
+        cJSON_AddBoolToObject(root, "ok", true);
+        cJSON_AddStringToObject(root, "message", message.c_str());
+        latiddo_server::AddStatus(root);
+        return SendJson(req, Print(root));
+    }
     const cJSON* keys = cJSON_GetObjectItemCaseSensitive(json, "buttons");
     if (cJSON_IsNumber(keys)) {
         const int n = keys->valueint;

@@ -46,6 +46,12 @@ bajo la PolyForm Noncommercial License 1.0.0 (texto íntegro abajo), con estas e
                                                    (de main/boards/waveshare/esp32-s3-touch-lcd-1.54)
   - main/boards/latiddo-common/latiddo_qr.c y latiddo_qr.h: QR Code generator library de Project
     Nayuki, licencia MIT (aviso completo en la cabecera de cada archivo).
+  - main/boards/latiddo-common/esp-wifi-connect/: copia de esp-wifi-connect 3.3.3
+    (https://github.com/78/esp-wifi-connect, «Copyright (c) 2024 Terrence»), licencia MIT (texto
+    íntegro en el LICENSE de esa carpeta). Los cambios de Latiddo en esa carpeta, también sus
+    archivos nuevos, quedan bajo la misma licencia MIT (lista en su LATIDDO.md), salvo
+    wifi_setup_page.h: es la página de Latiddo (main/boards/latiddo-common/wifi_setup/index.html)
+    empaquetada y sigue bajo la PolyForm Noncommercial.
   - Fuentes: main/boards/latiddo-common/latiddo_font_bold_17.c y latiddo_font_pct_26.c (Montserrat
     Bold) y latiddo_font_claude_bold_60.c (Noto Sans Bold) son subconjuntos de esas fuentes en mapa
     de bits. Están bajo la SIL Open Font License 1.1 (texto íntegro en AVISOS_TERCEROS.md); la
@@ -57,7 +63,7 @@ bajo la PolyForm Noncommercial License 1.0.0 (texto íntegro abajo), con estas e
     componentes del ESP Component Registry) conservan sus licencias: ver AVISOS_TERCEROS.md.
 
 Lo que es de Latiddo, bajo la PolyForm Noncommercial: main/boards/latiddo-common/ (salvo
-latiddo_qr.* y las tres fuentes de arriba; incluye las caras GIF de main/boards/latiddo-common/emoji/),
+latiddo_qr.*, la copia de esp-wifi-connect (menos wifi_setup_page.h) y las tres fuentes de arriba; incluye las caras GIF de main/boards/latiddo-common/emoji/),
 main/boards/latiddo-proto/README.md y config.json, main/boards/latiddo-waveshare-154/README.md,
 main/assets/common/latiddo_alarm.ogg y latiddo_focus.ogg, .github/workflows/latiddo.yml,
 .githooks/, .gitleaks.toml y los textos de la raíz (README.md, README.en.md, AVISOS_TERCEROS.md,

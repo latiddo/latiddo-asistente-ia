@@ -18,6 +18,8 @@
 
 #include <cJSON.h>
 
+#include "latiddo_server_rules.h"
+
 namespace latiddo_server {
 
 // The server this start-up uses: true for the user's own (a valid wifi.ota_url)
@@ -26,10 +28,35 @@ bool Custom();
 const char* ServiceName();
 
 // application.cc: how the server answered (the OTA check at start-up; the protocol it gave; the
-// voice channel opening or a network error), for «no contesta» in the portal
-void NoteCheck(bool ok);
+// voice channel opening or a network error), for «no contesta» in the portal. A failed check
+// (0.6.30): its error (NetworkError::ToString()) and the seconds to the next one, for «No
+// encuentro mi servidor» (screen and portal); when your own server's name did not resolve, it
+// also asks the DNS for releases.latiddo.com (rules::kProbeHost), to tell a wrong name from a
+// network without internet (in this task, a few seconds at most)
+void NoteCheck(bool ok, const std::string& detail = "", int retry_s = 0);
 void NoteProtocol(bool mqtt);
 void NoteChannel(bool ok);
+
+// The failed checks in a row (0 after a good one) and why the last one failed
+struct Failure {
+    int failures = 0;
+    latiddo_server_rules::Cause cause = latiddo_server_rules::Cause::kNone;
+    int http_status = 0;
+    bool custom = false;
+    std::string host;   // your own server's "192.168.1.20:8003" ("" xiaozhi.me)
+    int retry_left_s = 0;  // to the next check (0: under way)
+};
+Failure GetFailure();
+
+// «Reintentar ahora» while the check at start-up fails: the portal's button and a click on
+// Latiddo (latiddo_buttons). The next check at once, never sooner than
+// rules::kMinRetryGapS after the last failure. False (and why) when nothing fails.
+bool RequestRetry(std::string* message);
+// latiddo_buttons: true when the click was that «Reintentar ahora» (nothing else then: no
+// conversation, the Idle that let the standard UI in during the activation)
+bool HandleRetryClick();
+// application.cc, every second of the wait: true when the next check must start now
+bool RetryNow();
 
 // Portal: another server. False (and why, in Spanish) when the URL is not valid, it is the one in
 // use, another change waits, or Latiddo is busy («Reflejos», the travel mode); true: waiting for
@@ -54,7 +81,8 @@ struct View {
 View GetView();
 
 // /api/status: "server": {custom, label, service, url (without user:password@), host, local,
-// protocol, ok, pending, left, request, result}
+// protocol, ok, pending, left, request, result; after a failed check: why (rules::CauseName),
+// why_short (the words on the screen), why_text, retry (s), failures}
 void AddStatus(cJSON* root);
 
 }  // namespace latiddo_server

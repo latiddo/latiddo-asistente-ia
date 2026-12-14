@@ -3,7 +3,7 @@
   python build.py LVGL_DIR FONTS_DIR [MAIN.cc]
 
 LVGL_DIR: LVGL 9.5 sources (the folder with src/). FONTS_DIR: font_noto_sans_basic_{16,20,30}_4.c
-(from the 78/xiaozhi-fonts component). MAIN: preview.cc (default), wifi_screens.cc, info_screens.cc, claude_notices.cc, modes_screens.cc. zig from pip: python -m pip install ziglang."""
+(from the 78/xiaozhi-fonts component). MAIN: preview.cc (default), wifi_screens.cc, info_screens.cc, claude_notices.cc, modes_screens.cc, noserver_screens.cc. zig from pip: python -m pip install ziglang."""
 import concurrent.futures as cf
 import pathlib
 import struct
@@ -35,6 +35,7 @@ c_files += [BOARD / "latiddo_flight_icons.c"]    # the planes of the flight mode
 cc_files = [UIDIR / "latiddo_ui.cc", UIDIR / "latiddo_info_ui.cc", UIDIR / "latiddo_modes_ui.cc",
             BOARD / "latiddo_flight_rules.cc", UIDIR / "latiddo_menu_ui.cc", BOARD / "latiddo_menu.cc", HERE / MAIN]
 cc_files += [UIDIR / "latiddo_game_ui.cc"]  # «Reflejos» (0.6.8)
+cc_files += [BOARD / "latiddo_server_rules.cc"]  # «No encuentro mi servidor» (0.6.30)
 c_files += [BOARD / "latiddo_heart_happy.c"]  # its heart on a new record
 c_files += [BOARD / "latiddo_heart_scared.c"]  # its heart on a false start (0.6.13)
 

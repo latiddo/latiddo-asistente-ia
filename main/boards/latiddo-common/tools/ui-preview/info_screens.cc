@@ -206,8 +206,8 @@ int main() {
 
     // «Portal» (0.6.18): «¿cuál es tu IP?»; a usual IP and the longest one
     LatiddoInfoPortal portal;
-    portal.url = "http://192.168.1.115/";
-    portal.ip = "192.168.1.115";
+    portal.url = "http://192.168.1.50/";
+    portal.ip = "192.168.1.50";
     portal.name = "latiddo-a1b2.local";
     ui.ShowPortal(s, portal);
     draw(d, "info_portal.raw");

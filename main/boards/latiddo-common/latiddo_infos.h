@@ -68,7 +68,7 @@ void ShoppingTick(bool idle);
 constexpr int kPortalMs = 30 * 1000;
 void ShowPortal(const std::string& ip, const std::string& name, int ms);
 struct PortalView {
-    std::string ip;    // "192.168.1.115"
+    std::string ip;    // "192.168.1.50"
     std::string name;  // "latiddo-a1b2.local"
 };
 PortalView Portal();

@@ -115,7 +115,8 @@ if (-not $NoTests) {
         @("server_test", "server_test.cc ../latiddo_server_rules.cc"),
         @("home_test", "home_test.cc ../latiddo_home_rules.cc ../latiddo_websearch_rules.cc ../latiddo_json.cc"),
         @("telegram_test", "telegram_test.cc ../latiddo_telegram_rules.cc ../latiddo_shopping_rules.cc ../latiddo_websearch_rules.cc ../latiddo_json.cc"),
-        @("infos_test", "infos_test.cc"))
+        @("infos_test", "infos_test.cc"),
+        @("wifi_setup_test", "wifi_setup_test.cc ../esp-wifi-connect/wifi_setup_rules.cc"))
     $env:TZ = "UTC0"
     foreach ($t in $list) {
         $exe = Join-Path $bin "$($t[0]).exe"
@@ -163,10 +164,13 @@ foreach ($b in $which) {
     $env:PYTHONPATH = "$PSScriptRoot\lf_python"
     & $Python "$wt\main\boards\latiddo-common\tools\gen_portal.py" | ForEach-Object { Write-Host "  $_" }
     $genExit = $LASTEXITCODE
+    # 0.6.30: the Wi-Fi setup page (192.168.4.1), the same way
+    & $Python "$wt\main\boards\latiddo-common\tools\gen_wifi_setup.py" | ForEach-Object { Write-Host "  $_" }
+    if ($LASTEXITCODE -ne 0) { $genExit = $LASTEXITCODE }
     Remove-Item Env:PYTHONPATH
     if ($genExit -ne 0) { Fail "$($p.name): gen_portal.py failed" }
     $pageNote = "portal page: as committed"
-    git -C $wt diff --quiet -- $page
+    git -C $wt diff --quiet -- $page "main/boards/latiddo-common/esp-wifi-connect/wifi_setup_page.h"
     if ($LASTEXITCODE -ne 0) {
         $pageNote = "portal page: REGENERATED (the committed latiddo_portal_page.h was out of date)"
         Write-Host "  WARNING: $page did not match portal/index.html in $short; built with the regenerated one. Commit it." -ForegroundColor Yellow

@@ -558,10 +558,12 @@ void Application::CheckNewVersion() {
 
         auto check = ota_->CheckVersion();
         if (!check) {
-#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
-            latiddo_server::NoteCheck(false);  // «no contesta» in the portal (0.6.20)
-#endif
             retry_count++;
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+            // the only way out of a failed check, first of all: why, for «No encuentro mi servidor»
+            // on the screen and in the portal (0.6.30; «no contesta» in the portal since 0.6.20)
+            latiddo_server::NoteCheck(false, check.error().ToString(), retry_delay);
+#endif
             if (kGiveUp && retry_count >= MAX_RETRY) {
                 ESP_LOGE(TAG, "Too many retries, exit version check");
                 return;
@@ -584,16 +586,37 @@ void Application::CheckNewVersion() {
                 alert_message_length >= static_cast<int>(sizeof(buffer))) {
                 snprintf(buffer, sizeof(buffer), "%s", err.Message());
             }
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+            // the beep only on the first failure in a row: every 10-120 s, all night, is too much
+            Alert(Lang::Strings::ERROR, buffer, "cloud_off",
+                  retry_count == 1 ? Lang::Sounds::OGG_EXCLAMATION : std::string_view());
+#else
             Alert(Lang::Strings::ERROR, buffer, "cloud_off", Lang::Sounds::OGG_EXCLAMATION);
+#endif
 
             ESP_LOGW(TAG, "Check new version failed, retry in %d seconds (%d/%d)", retry_delay,
                      retry_count, MAX_RETRY);
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+            bool retry_asked = false;
+#endif
             for (int i = 0; i < retry_delay; i++) {
                 vTaskDelay(pdMS_TO_TICKS(1000));
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+                // not the Idle of a click (each click was a check more): «Reintentar ahora» (a click,
+                // the portal) ends the wait, never sooner than 10 s after the failure
+                if (latiddo_server::RetryNow()) {
+                    retry_asked = true;
+                    break;
+                }
+#else
                 if (GetDeviceState() == kDeviceStateIdle) {
                     break;
                 }
+#endif
             }
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+            if (!retry_asked)  // a «Reintentar ahora» does not lengthen the next wait
+#endif
             retry_delay = std::min(retry_delay * 2, kMaxRetryDelay);  // Double the retry delay
             continue;
         }

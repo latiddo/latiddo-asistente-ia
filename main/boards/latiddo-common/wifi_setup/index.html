@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Latiddo · WiFi</title>
+<!-- Latiddo (0.6.30): the Wi-Fi setup page at 192.168.4.1 (esp-wifi-connect, our copy). Same family
+     as the portal: background #0c0e1a, amber, cyan eyes, monospace. tools/gen_wifi_setup.py makes
+     esp-wifi-connect/wifi_setup_page.h from it (gzip). ?demo=list|manual|wrong|notfound|timeout|
+     connecting|advanced|ok|lost|weak shows it without Latiddo (captures on the PC). -->
+<style>
+:root{--bg:#0c0e1a;--panel:#12152a;--panel2:#191d36;--line:rgba(255,176,0,.35);--line2:#FFB000;
+--accent:#FFB000;--cyan:#7df0ff;--text:#f6efe4;--muted:#a9a6b8;--muted2:#6f6d85;--ok:#3DDC84;--bad:#ff8a7a;--radius:20px}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
+body{font-family:ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace;font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
+button,input{font:inherit;-webkit-tap-highlight-color:transparent}
+/* the server address: a whole http://192.168.1.50:8003/xiaozhi/ota/ fits on a 390 px phone */
+#ota{font-size:13px;padding:0 11px}
+.hidden{display:none!important}
+.top{display:flex;align-items:center;gap:12px;padding:14px 16px 12px;border-bottom:1px solid var(--line);background:rgba(12,14,26,.97)}
+.logo{width:34px;height:auto;flex:none;transform-origin:50% 55%;animation:beat 2.2s ease-in-out infinite}
+@keyframes beat{0%,30%,100%{transform:scale(1)}12%{transform:scale(1.08)}20%{transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.logo{animation:none}}
+.word{font-weight:800;font-size:19px;letter-spacing:-.02em}
+.word b{color:var(--accent);font-weight:800}
+.main{padding:16px 16px 40px;max-width:560px;margin:0 auto}
+h1{font-size:21px;margin:0 0 6px;letter-spacing:-.02em}
+.lead{margin:0 0 14px;color:var(--muted);font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 14px;margin-bottom:14px}
+.card h2{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:760}
+.note{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--text);background:rgba(125,240,255,.07);
+border:1px solid rgba(125,240,255,.35);border-radius:14px;padding:10px 12px;margin-bottom:14px}
+.note svg{flex:none;width:18px;height:18px;margin-top:1px}
+.nets{display:grid;gap:8px}
+.net{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:8px 12px;border-radius:14px;
+border:1px solid rgba(255,176,0,.22);background:var(--panel2);color:var(--text);text-align:left;cursor:pointer}
+.net:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.net[aria-pressed="true"]{border-color:var(--accent);background:linear-gradient(180deg,rgba(255,176,0,.20),rgba(255,176,0,.08));box-shadow:0 0 0 1px var(--accent) inset}
+.net .name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:700}
+.net .tag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:99px;border:1px solid var(--cyan);color:var(--cyan);font-size:11px;font-weight:800;vertical-align:1px;white-space:nowrap}
+.net svg{flex:none}
+.ico-lock{width:16px;height:16px;color:var(--muted)}
+.bars{width:22px;height:16px}
+.bars rect{fill:var(--muted2)}.bars rect.on{fill:var(--cyan)}
+.empty{color:var(--muted);font-size:14px;padding:6px 2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.link{background:none;border:0;padding:6px 0;color:var(--cyan);font-weight:700;cursor:pointer;text-align:left}
+.link:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:6px}
+label{display:grid;gap:6px;font-size:12.5px;color:var(--muted);font-weight:700;margin-top:12px}
+input[type=text],input[type=password],input[type=url]{width:100%;height:46px;border-radius:13px;border:1px solid var(--line2);
+background:var(--panel2);color:var(--text);padding:0 13px;outline:none;color-scheme:dark;font-size:15px}
+input:focus{border-color:var(--cyan)}
+.pw{display:flex;gap:8px}
+.pw input{flex:1;min-width:0}
+.soft{flex:none;border:1px solid var(--line2);cursor:pointer;min-height:46px;padding:0 14px;border-radius:13px;font-weight:700;background:var(--panel2);color:var(--text);font-size:14px}
+.btn{display:block;width:100%;border:1px solid #FFB000;cursor:pointer;min-height:50px;padding:0 20px;border-radius:999px;font-weight:800;font-size:16px;
+background:linear-gradient(180deg,#FFC233,#FFB000);color:#241800;margin-top:16px}
+.btn:disabled{opacity:.55;cursor:default}
+.help{font-size:12.5px;color:var(--muted);font-weight:400;line-height:1.45}
+.msg{margin-top:12px;border-radius:14px;padding:11px 13px;font-size:14px;line-height:1.45}
+.msg.err{background:rgba(255,138,122,.10);border:1px solid rgba(255,138,122,.55);color:#ffd2cb}
+.msg.err b{color:var(--bad)}
+.msg.info{background:rgba(255,176,0,.08);border:1px solid var(--line);color:var(--text)}
+details{margin-top:4px}
+summary{cursor:pointer;color:var(--muted);font-weight:700;font-size:13.5px;padding:8px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";display:inline-block;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin:0 10px 2px 2px;transition:transform .15s}
+details[open] summary::before{transform:rotate(45deg)}
+.busy{text-align:center;padding:22px 14px}
+.face{display:block;width:84px;height:auto;margin:2px auto 14px;transform-origin:50% 55%;animation:beat 1.1s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.face{animation:none}}
+.host{color:var(--cyan);font-weight:800;overflow-wrap:anywhere}
+.weak{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13px;color:#ffe2a8}
+.weak svg{flex:none;width:16px;height:16px;margin-top:2px}
+.busy b{display:block;font-size:18px;margin-bottom:6px}
+.busy p{margin:0;color:var(--muted);font-size:14px}
+.done{text-align:center;padding:22px 14px}
+.done svg{width:92px;height:auto;margin:6px auto 10px;display:block}
+.done b{display:block;font-size:22px;color:var(--accent);margin-bottom:8px}
+.done p{margin:0 0 8px;font-size:14.5px}
+.done .help{margin-top:6px}
+</style>
+</head>
+<body>
+<header class="top">
+  <svg class="logo" viewBox="22 -1 116 116" aria-hidden="true"><path d="M80 100 C26 66 18 38 38 20 C54 8 72 14 80 30 C88 14 106 8 122 20 C142 38 134 66 80 100 Z" fill="#0c0e1a" stroke="#E69500" stroke-width="10" stroke-linejoin="round"/><rect x="55" y="31" width="16" height="28" rx="8" fill="#7df0ff"/><rect x="89" y="31" width="16" height="28" rx="8" fill="#7df0ff"/></svg>
+  <span class="word">Latiddo · <b>Paso 2 de 2</b></span>
+</header>
+
+<main class="main">
+  <!-- the form -->
+  <section id="form">
+    <h1>Elige tu WiFi</h1>
+    <p class="lead">Latiddo se conectará a esta red cada vez que se encienda.</p>
+    <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="#7df0ff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+      <span><b>Solo redes de 2,4 GHz.</b> Latiddo no ve las de 5 GHz: si tu router tiene dos redes, elige la de 2,4 GHz.</span></div>
+
+    <div class="card">
+      <h2>Redes que veo</h2>
+      <div id="nets" class="nets" role="list"></div>
+      <div class="row">
+        <button type="button" class="link" id="manual-btn">¿No aparece tu red? Escríbela</button>
+      </div>
+      <p id="weak" class="weak hidden"><svg viewBox="0 0 24 24" fill="none" stroke="#FFB000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5M12 18v.5"/></svg>
+        <span>Señal débil: desde aquí Latiddo puede conectar mal. Si falla, acércalo al router.</span></p>
+      <label id="manual-wrap" class="hidden">Nombre de la red
+        <input type="text" id="manual" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tal cual, con mayúsculas">
+      </label>
+
+      <div id="pw-wrap">
+        <label for="pw">Contraseña</label>
+        <div class="pw" style="margin-top:6px">
+          <input type="password" id="pw" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="button" class="soft" id="pw-show" aria-pressed="false">Ver</button>
+        </div>
+      </div>
+      <p id="open-note" class="help hidden" style="margin:12px 0 0">Red abierta: no hace falta contraseña.</p>
+
+      <details id="adv">
+        <summary>Opciones avanzadas</summary>
+        <label for="ota">Servidor de la IA (dirección OTA)</label>
+        <input type="url" id="ota" maxlength="255" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Vacía = xiaozhi.me" style="margin-top:6px">
+        <p class="help" style="margin:8px 0 0">Déjala vacía para usar xiaozhi.me. Con tu propio servidor, algo como http://192.168.1.50:8003/xiaozhi/ota/</p>
+      </details>
+
+      <div id="msg" class="msg hidden" role="alert"></div>
+      <button type="button" class="btn" id="go">Conectar</button>
+    </div>
+  </section>
+
+  <!-- the test connection -->
+  <section id="busy" class="card busy hidden" aria-live="polite">
+    <svg class="face" viewBox="22 -1 116 116" aria-hidden="true"><path d="M80 100 C26 66 18 38 38 20 C54 8 72 14 80 30 C88 14 106 8 122 20 C142 38 134 66 80 100 Z" fill="#0c0e1a" stroke="#E69500" stroke-width="10" stroke-linejoin="round"/><rect x="55" y="31" width="16" height="28" rx="8" fill="#7df0ff"/><rect x="89" y="31" width="16" height="28" rx="8" fill="#7df0ff"/></svg>
+    <b>Conectando... (hasta 25 s)</b>
+    <p id="busy-net"></p>
+    <p id="busy-time" style="margin-top:6px"></p>
+    <p class="help" style="margin-top:12px">Si esta ventana se cierra, vuelve a la red de Latiddo y abre 192.168.4.1: te diré cómo ha ido.</p>
+  </section>
+
+  <!-- connected -->
+  <section id="done" class="card done hidden" aria-live="polite">
+    <svg viewBox="22 -1 116 116" aria-hidden="true"><path d="M80 100 C26 66 18 38 38 20 C54 8 72 14 80 30 C88 14 106 8 122 20 C142 38 134 66 80 100 Z" fill="#0c0e1a" stroke="#E69500" stroke-width="10" stroke-linejoin="round"/><rect x="55" y="31" width="16" height="28" rx="8" fill="#7df0ff"/><rect x="89" y="31" width="16" height="28" rx="8" fill="#7df0ff"/></svg>
+    <b>¡Conectado!</b>
+    <p id="done-net"></p>
+    <p class="help">Latiddo cierra su red de configuración y arranca. Tu móvil volverá a su WiFi de siempre.</p>
+    <p id="done-next" class="hidden" style="margin-top:12px">Cuando arranque, abre su portal en <span id="done-host" class="host"></span> desde tu móvil o tu PC.</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const DEMO = new URLSearchParams(location.search).get("demo");
+const MAX_WAIT_S = 60;  // without an answer from Latiddo while it tests the network: say so
+let nets = [], saved = [], chosen = null, manual = false, otaSaved = "", polling = false;
+
+// ---------------------------------------------------------------- the demo (no Latiddo)
+const DEMO_NETS = [
+  {ssid: "MOVISTAR_4F2A", rssi: -48, sec: "psk"}, {ssid: "MOVISTAR_4F2A", rssi: -60, sec: "psk"},
+  {ssid: "Casa de Lucía", rssi: -58, sec: "psk"}, {ssid: "DIGIFIBRA-PLUS-9C21", rssi: -66, sec: "psk"},
+  {ssid: "Invitados", rssi: -71, sec: "open"}, {ssid: "Oficina", rssi: -79, sec: "enterprise"},
+  {ssid: "", rssi: -80, sec: "psk"}, {ssid: "vodafone7D3E", rssi: -86, sec: "psk"}];
+const DEMO_FAIL = {
+  wrong: {reason: "wrong_password", code: 15, message: "La contraseña de «MOVISTAR_4F2A» no es correcta. Revísala (distingue mayúsculas y minúsculas) y vuelve a probar."},
+  notfound: {reason: "not_found", code: 201, message: "No encuentro la red «MiRedOculta». Revisa el nombre y que sea de 2,4 GHz; si está lejos, acerca Latiddo al router."},
+  timeout: {reason: "timeout", code: 0, message: "«MOVISTAR_4F2A» no ha contestado a tiempo. Acerca Latiddo al router y vuelve a probar."}};
+async function api(path, opts) {
+  if (!DEMO) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 4000);
+    try {
+      const r = await fetch(path, Object.assign({cache: "no-store", signal: ctl.signal}, opts || {}));
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  if (path === "/scan") return {support_5g: false, aps: DEMO_NETS};
+  if (path === "/saved/list") return ["Casa de Lucía"];
+  if (path === "/advanced/config") return {ota_url: DEMO === "advanced" ? "http://192.168.1.50:8003/xiaozhi/ota/" : ""};
+  if (path === "/status") {
+    if (DEMO_FAIL[DEMO]) return Object.assign({state: "fail", ssid: DEMO === "notfound" ? "MiRedOculta" : "MOVISTAR_4F2A", elapsed: 21}, DEMO_FAIL[DEMO]);
+    if (DEMO === "connecting") return {state: "connecting", ssid: "MOVISTAR_4F2A", elapsed: 7};
+    if (DEMO === "ok") return {state: "ok", ssid: "MOVISTAR_4F2A", elapsed: 6, host: "latiddo-7c1e.local"};
+    if (DEMO === "lost") throw new Error("demo: no answer");
+    return {state: "idle", ssid: "", elapsed: 0};
+  }
+  return {success: true};
+}
+
+// ---------------------------------------------------------------- the list
+function bars(rssi) {
+  const n = rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -75 ? 2 : 1;
+  let s = '<svg class="bars" viewBox="0 0 22 16" aria-hidden="true">';
+  for (let i = 0; i < 4; i++) s += '<rect x="' + (i * 6) + '" y="' + (12 - i * 4) + '" width="4" height="' + (4 + i * 4) + '" rx="1"' + (i < n ? ' class="on"' : '') + '/>';
+  return s + "</svg>";
+}
+const LOCK = '<svg class="ico-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const SEC_LABEL = {open: "abierta", wep: "con contraseña", psk: "con contraseña", enterprise: "de empresa"};
+
+function render() {
+  const box = $("nets");
+  box.textContent = "";
+  if (!nets.length) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = nets.loading ? "Buscando redes..." : "No veo ninguna red de 2,4 GHz. Acerca Latiddo al router o escribe el nombre de tu red.";
+    box.appendChild(p);
+    return;
+  }
+  for (const n of nets) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "net";
+    b.setAttribute("role", "listitem");
+    b.setAttribute("aria-pressed", String(!manual && chosen && chosen.ssid === n.ssid));
+    b.setAttribute("aria-label", n.ssid + ", red " + SEC_LABEL[n.sec] + (saved.includes(n.ssid) ? ", guardada" : ""));
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = n.ssid;
+    if (saved.includes(n.ssid)) {
+      const t = document.createElement("span");
+      t.className = "tag";
+      t.textContent = "Guardada";
+      name.appendChild(t);
+    }
+    b.appendChild(name);
+    b.insertAdjacentHTML("beforeend", (n.sec !== "open" ? LOCK : "") + bars(n.rssi));
+    b.addEventListener("click", () => choose(n));
+    box.appendChild(b);
+  }
+}
+
+async function scan() {
+  try {
+    const [r, s] = await Promise.all([api("/scan"), api("/saved/list").catch(() => [])]);
+    saved = Array.isArray(s) ? s : [];
+    const best = new Map();
+    for (const ap of (r && r.aps) || []) {
+      if (!ap.ssid) continue;  // hidden networks: written by hand
+      const old = best.get(ap.ssid);
+      if (!old || ap.rssi > old.rssi) best.set(ap.ssid, ap);
+    }
+    nets = [...best.values()].sort((a, b) => b.rssi - a.rssi);
+    if (chosen && !manual) chosen = nets.find((n) => n.ssid === chosen.ssid) || chosen;
+  } catch (e) { /* the next scan */ }
+  render();
+}
+
+// ---------------------------------------------------------------- the form
+function showMsg(text, kind) {
+  const m = $("msg");
+  if (!text) { m.classList.add("hidden"); return; }
+  m.className = "msg " + (kind || "err");
+  m.textContent = text;
+}
+function security() { return manual ? "unknown" : (chosen ? chosen.sec : "unknown"); }
+function update() {
+  const sec = security();
+  $("pw-wrap").classList.toggle("hidden", sec === "open");
+  $("open-note").classList.toggle("hidden", sec !== "open");
+  $("manual-wrap").classList.toggle("hidden", !manual);
+  $("manual-btn").textContent = manual ? "Elegir de la lista" : "¿No aparece tu red? Escríbela";
+  $("weak").classList.toggle("hidden", manual || !chosen || chosen.rssi >= -75);  // 1 bar
+  if (sec === "enterprise") showMsg("Esta red pide usuario y contraseña (red de empresa): Latiddo no puede usarla. Elige otra.", "info");
+  render();
+}
+function choose(n) {
+  manual = false;
+  chosen = n;
+  showMsg("");
+  update();
+  if (n.sec !== "open") $("pw").focus();
+}
+$("manual-btn").addEventListener("click", () => {
+  manual = !manual;
+  showMsg("");
+  update();
+  if (manual) $("manual").focus();
+});
+$("pw-show").addEventListener("click", () => {
+  const pw = $("pw"), show = pw.type === "password";
+  pw.type = show ? "text" : "password";
+  $("pw-show").textContent = show ? "Ocultar" : "Ver";
+  $("pw-show").setAttribute("aria-pressed", String(show));
+});
+
+// the same rule as ota_url.cc (IsValidOtaUrl), for a clear message before sending
+function validOta(u) {
+  if (u === "") return true;
+  if (u.length > 255 || !/^https?:\/\/[^\s\\/?#@]+(:\d+)?([/?#][^\s\\]*)?$/i.test(u)) return false;
+  for (const ch of u) { const c = ch.charCodeAt(0); if (c <= 32 || c >= 127) return false; }
+  if (/%(?![0-9a-f]{2})/i.test(u)) return false;
+  const port = u.match(/^https?:\/\/[^/?#]*:(\d+)/i);
+  return !port || Number(port[1]) > 0;
+}
+
+$("go").addEventListener("click", async () => {
+  const ssid = manual ? $("manual").value : (chosen ? chosen.ssid : "");
+  const sec = security();
+  const pw = sec === "open" ? "" : $("pw").value;
+  if (!ssid) { showMsg(manual ? "Escribe el nombre de tu red." : "Elige tu red en la lista o escribe su nombre."); return; }
+  if (new TextEncoder().encode(ssid).length > 32) { showMsg("Ese nombre es demasiado largo: una red WiFi tiene como mucho 32 caracteres."); return; }
+  if (sec === "enterprise") { showMsg("Esta red pide usuario y contraseña (red de empresa): Latiddo no puede usarla. Elige otra.", "info"); return; }
+  if (sec === "psk" && pw.length < 8) { showMsg("La contraseña de una red WiFi tiene al menos 8 caracteres."); return; }
+  const ota = $("ota").value.trim();
+  if (!validOta(ota)) { $("adv").open = true; showMsg("La dirección del servidor no es válida: déjala vacía (xiaozhi.me) o escribe una que empiece por http:// o https://."); return; }
+  showMsg("");
+  $("go").disabled = true;
+  try {
+    if (ota !== otaSaved) {
+      const r = await api("/advanced/submit", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ota_url: ota})});
+      if (!r || r.success === false) throw new Error("ota");
+      otaSaved = ota;
+    }
+  } catch (e) {
+    $("go").disabled = false;
+    $("adv").open = true;
+    showMsg("Latiddo no ha aceptado la dirección del servidor. Revísala y vuelve a probar.");
+    return;
+  }
+  try {
+    const r = await api("/submit", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ssid: ssid, password: pw})});
+    if (r && r.success === false && r.error !== "busy") throw new Error(r.error || "submit");
+  } catch (e) {
+    $("go").disabled = false;
+    showMsg("No he podido hablar con Latiddo. Comprueba que el móvil sigue en la red de Latiddo y vuelve a probar.");
+    return;
+  }
+  connecting(ssid, 0);
+});
+
+// ---------------------------------------------------------------- the test and its result
+function show(which) {
+  for (const id of ["form", "busy", "done"]) $(id).classList.toggle("hidden", id !== which);
+  window.scrollTo(0, 0);
+}
+function connecting(ssid, elapsed) {
+  show("busy");
+  $("busy-net").textContent = "Probando «" + ssid + "»";
+  const t0 = Date.now() - elapsed * 1000;
+  let lastAnswer = Date.now();
+  const tick = () => { $("busy-time").textContent = Math.min(25, Math.round((Date.now() - t0) / 1000)) + " s"; };
+  tick();
+  if (polling) return;
+  polling = true;
+  const timer = setInterval(tick, 1000);
+  const poll = async () => {
+    let s = null;
+    try { s = await api("/status"); lastAnswer = Date.now(); } catch (e) { /* changing channel: again */ }
+    if (s && s.state === "ok") { clearInterval(timer); polling = false; connected(s.ssid || ssid, s.host); return; }
+    if (s && s.state === "fail") { clearInterval(timer); polling = false; failed(s); return; }
+    if (s && s.state === "idle") { clearInterval(timer); polling = false; show("form"); $("go").disabled = false; return; }
+    if (Date.now() - lastAnswer > MAX_WAIT_S * 1000) {
+      clearInterval(timer); polling = false; show("form"); $("go").disabled = false;
+      showMsg("He perdido la conexión con Latiddo. Vuelve a unirte a su red (el nombre está en su pantalla) y abre 192.168.4.1: te diré cómo ha ido.", "info");
+      return;
+    }
+    setTimeout(poll, 1500);
+  };
+  if (DEMO === "connecting") return;  // the capture: stays here
+  setTimeout(poll, 1500);
+}
+function failed(s) {
+  show("form");
+  $("go").disabled = false;
+  const n = nets.find((x) => x.ssid === s.ssid);
+  if (n) { manual = false; chosen = n; } else if (s.ssid) { manual = true; $("manual").value = s.ssid; }
+  update();
+  showMsg(s.message || "No he podido conectar. Vuelve a probar.");
+  if (s.reason === "wrong_password") { $("pw").value = ""; $("pw").focus(); }
+}
+let exitSent = false;
+function connected(ssid, host) {
+  show("done");
+  $("done-net").textContent = "Latiddo ya tiene WiFi: se conectará a «" + ssid + "».";
+  // its portal's name, latiddo-xxxx.local (from the same MAC as the setup network's name)
+  if (host) { $("done-host").textContent = host; $("done-next").classList.remove("hidden"); }
+  if (exitSent) return;
+  exitSent = true;
+  // Latiddo leaves the setup: its network goes away (and this page with it)
+  setTimeout(() => { api("/exit", {method: "POST"}).catch(() => {}); }, 1500);
+}
+
+// ---------------------------------------------------------------- start
+(async function start() {
+  nets = []; nets.loading = true; render();
+  update();
+  api("/advanced/config").then((c) => { otaSaved = (c && c.ota_url) || ""; $("ota").value = otaSaved; }).catch(() => {});
+  // a page opened again after its window closed: the result of the test
+  try {
+    const s = await api("/status");
+    if (s.state === "connecting") connecting(s.ssid, s.elapsed || 0);
+    else if (s.state === "ok") connected(s.ssid, s.host);
+    else if (s.state === "fail") { await scan(); failed(s); }
+  } catch (e) {
+    if (DEMO === "lost") { show("form"); showMsg("He perdido la conexión con Latiddo. Vuelve a unirte a su red (el nombre está en su pantalla) y abre 192.168.4.1: te diré cómo ha ido.", "info"); }
+  }
+  await scan();
+  if (DEMO === "list" || DEMO === "advanced") choose(nets[0]);
+  if (DEMO === "weak") choose(nets[nets.length - 1]);
+  if (DEMO === "advanced") $("adv").open = true;
+  if (DEMO === "manual") { manual = true; update(); $("manual").value = "MiRedOculta"; $("pw").value = "contraseña"; }
+  if (DEMO === "wrong") $("pw").value = "";
+  if (!DEMO) setInterval(() => { if ($("busy").classList.contains("hidden") && $("done").classList.contains("hidden")) scan(); }, 10000);
+})();
+</script>
+</body>
+</html>

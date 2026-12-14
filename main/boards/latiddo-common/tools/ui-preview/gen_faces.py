@@ -1,7 +1,8 @@
 """Frames of the robot's faces as LVGL RGB565 images, for the previews only (obj/preview_faces.c,
 not in git): python gen_faces.py  (needs Pillow). claude_notices.cc draws the Claude notices on
 the real faces: neutral.gif (Reposo) and the wink of winking.gif; modes_screens.cc the flight
-mode on descanso.gif and bloque_hecho.gif."""
+mode on descanso.gif and bloque_hecho.gif; noserver_screens.cc «No encuentro mi servidor» on
+sleepy.gif (frame 25 of 50)."""
 import pathlib
 from PIL import Image
 
@@ -9,7 +10,8 @@ HERE = pathlib.Path(__file__).parent
 EMOJI = HERE.parents[1] / "emoji"
 OUT = HERE / "obj" / "preview_faces.c"
 FACES = [("latiddo_preview_neutral", "neutral.gif", 0), ("latiddo_preview_descanso", "descanso.gif", 0),
-         ("latiddo_preview_bloque_hecho", "bloque_hecho.gif", 6)]
+         ("latiddo_preview_bloque_hecho", "bloque_hecho.gif", 6),
+         ("latiddo_preview_sleepy", "sleepy.gif", 25)]  # «No encuentro mi servidor»: still at 50 %
 lines = ['#include "lvgl.h"', ""]
 for name, gif, frame in FACES:
     im = Image.open(EMOJI / gif)

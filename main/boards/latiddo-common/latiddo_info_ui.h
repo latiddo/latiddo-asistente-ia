@@ -109,8 +109,8 @@ struct LatiddoInfoHabitList {
 // «Portal» (0.6.18): «¿cuál es tu IP?» shows a QR to open the portal from the phone by its IP (no
 // name lookup, so it also works when the Latiddo is on battery), the IP and the name
 struct LatiddoInfoPortal {
-    std::string url;                     // in the QR: "http://192.168.1.115/"
-    std::string ip;                      // large: "192.168.1.115"
+    std::string url;                     // in the QR: "http://192.168.1.50/"
+    std::string ip;                      // large: "192.168.1.50"
     std::string name;                    // small: "latiddo-a1b2.local"
     bool operator==(const LatiddoInfoPortal&) const = default;
 };

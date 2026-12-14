@@ -5,7 +5,7 @@
   <img alt="Latiddo · Un compañero que late (a companion with a heartbeat)." src="docs/banner-claro.png" width="100%">
 </picture>
 
-[![version 0.6.29](https://img.shields.io/badge/version-v0.6.29-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/robot/latiddo-waveshare-154/latest.json)
+[![version 0.6.30](https://img.shields.io/badge/version-v0.6.30-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/robot/latiddo-waveshare-154/latest.json)
 [![license PolyForm NC 1.0.0](https://img.shields.io/badge/license-PolyForm%20NC%201.0.0-E69500?labelColor=0c0e1a)](LICENSE)
 [![boards: Waveshare 1.54 · DIY ESP32-S3](https://img.shields.io/badge/boards-Waveshare%201.54%20%C2%B7%20DIY%20ESP32--S3-7df0ff?labelColor=0c0e1a)](#boards)
 [![secrets: gitleaks](https://img.shields.io/badge/secrets-gitleaks-a59b88?labelColor=0c0e1a)](.github/workflows/gitleaks.yml)
@@ -75,6 +75,7 @@ your local network; ☁️/🏠 if it depends on the server you set up.
 |---|---|---|
 | ☁️/🏠 Voice and AI server: by default the xiaozhi.me one (activation through `api.tenclass.net`, the xiaozhi-esp32 default). You can set your own server in the portal | At start-up (activation check) and every time you talk to it | The xiaozhi-esp32 defaults. At start-up, a POST with the MAC, a device UUID and system data: chip, memory, partitions, version, board, **your Wi-Fi network name (SSID)**, signal, channel and **local IP**. Each time it detects «Latido», up to **2 seconds of microphone audio from before the detection, including the word itself** (as Opus); then the conversation audio until it ends, and the tools (MCP) the server asks it to use |
 | ☁️ `releases.latiddo.com` | When checking for updates | A GET of `latest.json` (and of the binary if you update), with no device identifier |
+| 🏠 Your network's DNS (a lookup of `releases.latiddo.com`) | Only if you use your own server and its name does not resolve, once per connection attempt | One DNS lookup, to tell whether your server's name fails or the network has no Internet («No encuentro mi servidor», I can't find my server). It does not connect to latiddo.com or send it anything |
 | ☁️ `latiddo.com/api/fallo` | Only if you send «Contar un fallo» (report a problem) from the portal | Your text, the board, the version, the exact code version (commit) and an identifier derived from the MAC (16 hex of a SHA-256): a pseudonym, not anonymous. The MAC can be rebuilt by brute force, because Espressif MACs start with a known prefix; the MAC itself is not sent. With «technical data», also the last reset reason, the uptime, the free memory, the Wi-Fi signal in dBm and the codes of the last events. Never the network, the IP, passwords or your texts |
 | ☁️ `api.open-meteo.com` and `geocoding-api.open-meteo.com` | For the weather | The city or coordinates you set |
 | ☁️ `pool.ntp.org` | When it connects | A time request (SNTP) |
@@ -97,7 +98,8 @@ your local network; ☁️/🏠 if it depends on the server you set up.
 
 With no Wi-Fi set up, Latiddo creates an open `Latiddo-XXXX` network (XXXX are the last two bytes of its
 MAC) and shows a QR code on screen to join it. From that network, the page to choose your Wi-Fi is at
-`http://192.168.4.1`. Once on your home network, the portal is at `http://latiddo-xxxx.local` (the same
+`http://192.168.4.1`: it tries the network before saving it and, if it can't connect, says why (wrong
+password, network not found or no answer). Once on your home network, the portal is at `http://latiddo-xxxx.local` (the same
 suffix, in lower case), at `http://latiddo.local` if no other device uses that name, and at its IP, which
 Latiddo shows on screen with a QR code if you ask it for its page.
 
@@ -171,7 +173,7 @@ table is `main/boards/latiddo-common/partitions_16m.csv`.
 ## Tests on the PC
 
 The logic that does not depend on the hardware (text interpreter, Focus, battery, habits, alarms,
-Telegram, Home Assistant…) has 24 test suites in `main/boards/latiddo-common/tests/`. They only need a
+Telegram, Home Assistant…) has 25 test suites in `main/boards/latiddo-common/tests/`. They only need a
 C++20 compiler:
 
 ```sh
@@ -180,7 +182,7 @@ g++ -std=c++20 -Wall -Wextra -I.. text_test.cc ../latiddo_text.cc ../latiddo_end
 ./text_test
 ```
 
-The commands for all 24 are in the `text-tests` job of `.github/workflows/latiddo.yml`. Run `info_test`
+The commands for all 25 are in the `text-tests` job of `.github/workflows/latiddo.yml`. Run `info_test`
 with `TZ=UTC0`. On Windows, `build_local.ps1` builds them with `python -m ziglang c++`.
 
 <details>
@@ -193,6 +195,8 @@ AVISOS_TERCEROS.md             third-party licenses (and the OFL text of the fon
 main/
   boards/latiddo-common/       everything Latiddo: screens, faces, portal, Focus, alarms…
     portal/index.html          the web portal (tools/gen_portal.py packs it into latiddo_portal_page.h)
+    wifi_setup/index.html      the page to choose the WiFi (tools/gen_wifi_setup.py)
+    esp-wifi-connect/          copy of esp-wifi-connect 3.3.3 (MIT) with Latiddo's changes
     tests/                     PC tests
     tools/                     build, image, font and sound generators, licenses
   boards/latiddo-proto/        DIY board
@@ -219,6 +223,9 @@ Exceptions (details in `LICENSE`):
 - The GIF faces (`main/boards/latiddo-common/emoji/`) and the sounds `latiddo_alarm.ogg` and
   `latiddo_focus.ogg` are Latiddo's, under the PolyForm Noncommercial.
 - `latiddo_qr.*` (Project Nayuki) is **MIT**.
+- `main/boards/latiddo-common/esp-wifi-connect/` is a copy of esp-wifi-connect 3.3.3 (Terrence),
+  **MIT**, Latiddo's changes included, except `wifi_setup_page.h` (Latiddo's page, packed, under the
+  PolyForm Noncommercial).
 - The Montserrat and Noto Sans fonts are under the **SIL OFL 1.1**.
 - `extras/home-assistant/custom_sentences/es/estado.yaml` is in the public domain
   ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)): copy it as you like.
