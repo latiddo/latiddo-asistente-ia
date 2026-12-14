@@ -1,6 +1,6 @@
 Required Notice: Latiddo (hola@latiddo.com)
 
-Latiddo · firmware del compañero de escritorio (latiddo-firmware-asistente-ia). Este repositorio se distribuye
+Latiddo · firmware del compañero de escritorio (latiddo-asistente-ia). Este repositorio se distribuye
 bajo la PolyForm Noncommercial License 1.0.0 (texto íntegro abajo), con estas excepciones:
 
   - xiaozhi-esp32: todo lo que viene de https://github.com/78/xiaozhi-esp32 (base: commit 4de00ae,
