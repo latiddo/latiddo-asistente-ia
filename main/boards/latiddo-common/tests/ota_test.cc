@@ -75,6 +75,25 @@ int main() {
     Expect(!rules::SameSha256(other, d), "one digit changed");
     Expect(!rules::SameSha256(hex.substr(1), d), "63 digits");
 
+    printf("-- keeping a new app (0.6.31)\n");
+    {
+        using rules::Keep;
+        const int64_t c = 60000;
+        Expect(rules::ReadyAt(true, true, 1234) == 1234, "audio and screen up: counts from now");
+        Expect(rules::ReadyAt(false, true, 1234) == -1, "no audio: never ready");
+        Expect(rules::ReadyAt(true, false, 1234) == -1, "no screen: never ready");
+        Expect(rules::KeepNewApp(false, 1000, 999999, c) == Keep::kNothing, "not pending: nothing");
+        Expect(rules::KeepNewApp(false, -1, 999999, c) == Keep::kNothing, "not pending, not ready: nothing");
+        Expect(rules::KeepNewApp(true, -1, 999999, c) == Keep::kWait, "pending, audio or screen down: never");
+        Expect(rules::KeepNewApp(true, 5000, 5000, c) == Keep::kWait, "just started: waits");
+        Expect(rules::KeepNewApp(true, 5000, 64999, c) == Keep::kWait, "59.999 s: waits");
+        Expect(rules::KeepNewApp(true, 5000, 65000, c) == Keep::kNow, "60 s: kept");
+        Expect(rules::KeepNewApp(true, 5000, 900000, c) == Keep::kNow, "later: kept");
+        Expect(rules::KeepNewApp(true, 5000, 4000, c) == Keep::kWait, "a clock before ready: waits");
+        // no Wi-Fi is no input: the same with or without it
+        Expect(rules::KeepNewApp(true, rules::ReadyAt(true, true, 0), c, c) == Keep::kNow, "without Wi-Fi too");
+    }
+
     printf("\n%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

@@ -298,6 +298,7 @@ bool MqttProtocol::OpenAudioChannel() {
 
     error_occurred_ = false;
     session_id_ = "";
+    opened_time_ = std::chrono::steady_clock::now();  // Latiddo (0.6.31): a new channel is not «timed out»
     uint64_t generation;
     std::shared_ptr<Udp> previous_udp;
     {
@@ -676,6 +677,11 @@ bool MqttProtocol::DecodeHexString(const std::string& hex_string, std::string& d
         decoded.push_back(static_cast<char>((high << 4) | low));
     }
     return true;
+}
+
+bool MqttProtocol::HasAudioChannel() const {
+    std::lock_guard<std::mutex> lock(channel_mutex_);
+    return udp_ != nullptr;
 }
 
 bool MqttProtocol::IsAudioChannelOpened() const {

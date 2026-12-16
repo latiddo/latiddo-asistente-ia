@@ -22,7 +22,9 @@
 // kWindowSeconds after the answer and at most kWindowCapSeconds after the last message sent. It ends
 // then, with «Terminar» / «adiós» / /fin (EndByUser), «🗑 Borrar» / /borrar (ClearByUser: the portal's
 // history goes too), «Latiddo» (VoiceTookOver: the voice goes on in the same connection, with the
-// context), the AI's goodbye, or when the connection closes (ChannelClosed). One conversation for the
+// context), the AI's goodbye, or when the connection closes (ChannelClosed). 0.6.31: a message from the
+// other channel (Telegram after the portal, or the reverse) starts a new conversation on a new
+// connection (rules::SameConversation). Before, one conversation for the
 // portal and Telegram. Telegram stays out of what is seen at home: during a Telegram turn nothing is
 // shown on the robot's screen (Private), and a conversation only Telegram took part in shows nothing
 // in the portal (no «Conversación abierta», no grey line).
@@ -68,6 +70,12 @@ bool Busy();     // a written turn: the microphone sends nothing, the log shows 
 bool Silent();   // its answer is not played (Telegram, silence, travel)
 bool Private();  // a Telegram turn: nothing of it on the robot's screen
 void Heard(const char* stt);       // an stt of the turn (the echo, «% tool»)
+// 0.6.31: the written message went to the server (Application::LatiddoSendTextWhenReady); a turn that
+// ends before it answers «No he podido enviarlo: prueba otra vez.»
+void Sent();
+// 0.6.31: a tool of this turn did nothing (self.screen.draw blocked in a Telegram turn...): not in the
+// answer's «🔧» line. Its MCP name («self.screen.draw»).
+void NotDone(const char* tool);
 void Said(const char* sentence);   // a sentence of the answer
 // Application task: the turn is over, how (the device is back to idle, the voice took over, the
 // server did not answer)

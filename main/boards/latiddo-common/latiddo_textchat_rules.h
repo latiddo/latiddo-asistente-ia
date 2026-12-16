@@ -55,6 +55,7 @@ bool Speaks(Channel c, bool muted, bool travel);
 struct Turn {
     std::vector<std::string> sentences;  // tts sentence_start
     std::vector<std::string> tools;      // stt «% name» (each once)
+    std::vector<std::string> not_done;   // 0.6.31: tools that did nothing (NotDone): not shown
     bool farewell = false;               // a sentence ended with an end mark («END»): the AI said goodbye
 };
 // An stt of the turn: «% self_shopping» is a tool the server ran; anything else is the user's text
@@ -62,10 +63,17 @@ struct Turn {
 void Heard(Turn* t, const std::string& stt);
 // A sentence of the answer; its end mark («END», latiddo_end_mark) never shown: a farewell
 void Said(Turn* t, const std::string& sentence);
+// 0.6.31: a tool of the turn did nothing (self.screen.draw blocked in a Telegram turn): left out of
+// the «🔧» line. Its MCP name («self.screen.draw») or the server's («self_screen_draw»).
+void NotDone(Turn* t, const std::string& tool);
 // «lista de la compra» for self_shopping...; "" for the ones not worth showing
 std::string ToolLabel(const std::string& name);
 
-enum class End { kDone, kTimeout, kInterrupted, kNoServer };
+// kNotSent (0.6.31): the turn ended before its text went to the server
+enum class End { kDone, kTimeout, kInterrupted, kNoServer, kNotSent };
+// 0.6.31: a turn «done» whose text never went (the channel closed under it): kNotSent
+End Settle(End how, bool sent);
+extern const char* const kNotSentText;  // «No he podido enviarlo: prueba otra vez.»
 // What the user reads: the sentences, then «🔧 lista de la compra, búsqueda en internet»
 std::string Answer(const Turn& t, End how);
 
@@ -83,11 +91,17 @@ enum class Close {
     kVoice,      // «Latiddo»: the voice goes on in the same connection
     kFarewell,   // the AI said goodbye
     kNoAnswer,   // the AI did not answer in time
-    kConnection  // the connection closed (the server, the network, a setting...)
+    kConnection,  // the connection closed (the server, the network, a setting...)
+    kChannel      // 0.6.31: a message from the other channel (Telegram / portal): a new conversation
 };
 // The portal's grey line: «— Fin de la conversación (2 min sin escribir) —»; "" for kCleared (the
 // history is emptied)
 std::string Separator(Close why);
+// 0.6.31: the next message goes on with the open conversation: one is open, its connection too, and
+// it comes from the same channel. From the other one (Telegram after the portal, or the reverse) a new
+// conversation, on a new connection: the AI mixed them (told in Telegram «no ve la pantalla», it did
+// not draw for the portal a minute later).
+bool SameConversation(bool alive, bool connected, Channel last, Channel now);
 // Who takes a message written in the portal: true for the AI while a conversation is open, the AI
 // asked (wrote) last and the chat is not waiting for its own question, unless it is a complete order
 // (latiddo_text::CompleteOrder: those stay local and instant)

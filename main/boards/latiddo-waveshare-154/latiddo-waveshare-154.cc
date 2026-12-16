@@ -17,6 +17,7 @@
 #include "latiddo_alarms.h"
 #include "latiddo_focus.h"
 #include "latiddo_habits.h"
+#include "latiddo_draw.h"
 #include "latiddo_shopping.h"
 #include "latiddo_home.h"
 #include "latiddo_telegram.h"
@@ -357,6 +358,7 @@ private:
         latiddo_claude::Init();                      // Claude notices (NVS), self.claude.usage
         latiddo_habits::Init();                      // habits (NVS), self.habits.today / done
         latiddo_shopping::Init();                    // shopping list (lnvs), self.shopping
+        latiddo_draw::RegisterTools();               // self.screen.draw (0.6.31)
         latiddo_websearch::Init();                   // «Buscar en internet»: self.web.search (if not xiaozhi.me)
         latiddo_home::Init();                        // Home Assistant: self.home (only with address and token)
         latiddo_telegram::Init();                    // Telegram: the bot (0.6.23; its task only with a token)

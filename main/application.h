@@ -145,9 +145,13 @@ public:
     // Latiddo (0.6.28): a written message for the AI (latiddo_textchat), sent as listen/detect with its
     // text, escaped, without the wake word's audio; then listening as after a wake word, but the
     // microphone sends nothing until the turn is over. False when not idle. Application task only.
-    bool LatiddoSendText(const std::string& text);
+    // `fresh` (0.6.31): a new connection even if one is open (a message from the other channel: the
+    // server forgets the conversation)
+    bool LatiddoSendText(const std::string& text, bool fresh = false);
     // Latiddo (0.6.29): the audio channel is open (a written conversation kept open after its answer)
     bool LatiddoChannelOpen() const { return protocol_ && protocol_->IsAudioChannelOpened(); }
+    // 0.6.31: a channel exists, even timed out (it can still be closed)
+    bool LatiddoChannelExists() const { return protocol_ && protocol_->HasAudioChannel(); }
 #endif
     
     /**

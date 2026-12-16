@@ -30,6 +30,8 @@
 #include "latiddo_end_mark.h"
 #include "latiddo_face.h"
 #include "latiddo_flight.h"
+#include "latiddo_alarms.h"
+#include "latiddo_draw.h"
 #include "latiddo_focus.h"
 #include "latiddo_game.h"
 #include "latiddo_habits.h"
@@ -363,6 +365,8 @@ LatiddoDisplay::LatiddoDisplay(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel
                                   &font_noto_sans_basic_20_4, &font_noto_sans_basic_30_4,
                                   &lv_font_montserrat_14}) {
     flight_ui_.SetKeys(MenuKeys());  // the hints of its screens: the board's keys
+    // self.screen.draw (0.6.31): its fonts, for the layout in the tool and the painting here
+    latiddo_draw::SetFonts({&font_noto_sans_basic_16_4, &font_noto_sans_basic_20_4, &font_noto_sans_basic_30_4});
 }
 
 void LatiddoDisplay::SetupUI() {
@@ -1276,6 +1280,9 @@ void LatiddoDisplay::IdleTick() {
     if (GameTick()) {
         return;  // «Reflejos» on: no notices over it, no scenes, no sleep
     }
+    if (DrawTick()) {
+        return;  // a drawing while it explains (0.6.31): no notices over it, no scenes, no sleep
+    }
     if (ClaudeTick()) {
         return;  // "Claude te necesita" or the wink on screen: no scenes, no sleep under it
     }
@@ -1451,6 +1458,23 @@ bool LatiddoDisplay::ServerTick() {
     }
     server_ui_.Show(lv_layer_top(), v.host, v.local, v.left_s);
     return true;
+}
+
+bool LatiddoDisplay::DrawTick() {
+    // Only the screens that must win take a drawing away: the Wi-Fi setup, the activation code,
+    // «No encuentro mi servidor», the travel mode, an alarm, a timer or reminder alert, «Reflejos»
+    // («¿Cambiar de servidor?» and «Reflejos» return before this tick, on top of it)
+    const LatiddoUi::Screen screen = ui_.screen();
+    const bool allowed = screen != LatiddoUi::Screen::kWifi && screen != LatiddoUi::Screen::kActivation &&
+                         screen != LatiddoUi::Screen::kNoServer && !latiddo_flight::Active() &&
+                         Application::GetInstance().GetDeviceState() != kDeviceStateWifiConfiguring &&
+                         !latiddo_alarms::Ringing() && !latiddo_reminders::AlertShown() && !latiddo_game::Active();
+    bool woke = false;
+    const bool on = latiddo_draw::Tick(allowed, &woke);
+    if (woke) {
+        Activity();  // stops any scene, wakes a dimmed screen
+    }
+    return on;
 }
 
 bool LatiddoDisplay::ClaudeTick() {

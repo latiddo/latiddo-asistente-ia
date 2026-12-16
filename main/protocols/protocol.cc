@@ -1,5 +1,6 @@
 #include "protocol.h"
 #include "assets.h"
+#include "channel_timeout.h"
 
 #include <esp_log.h>
 
@@ -132,11 +133,17 @@ void Protocol::SendMcpMessage(const std::string& payload) {
 
 bool Protocol::IsTimeout() const {
     const int kTimeoutSeconds = 120;
-    auto now = std::chrono::steady_clock::now();
-    auto duration = std::chrono::duration_cast<std::chrono::seconds>(now - last_incoming_time_);
-    bool timeout = duration.count() > kTimeoutSeconds;
+    (void)kTimeoutSeconds;  // Latiddo (0.6.31): channel_timeout::kTimeoutSeconds, the same 120 s
+    auto ms = [](std::chrono::steady_clock::time_point t) {
+        return static_cast<int64_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(t.time_since_epoch()).count());
+    };
+    const int64_t now = ms(std::chrono::steady_clock::now());
+    const int64_t last = ms(last_incoming_time_), opened = ms(opened_time_);
+    bool timeout = channel_timeout::TimedOut(last, opened, now);
     if (timeout) {
-        ESP_LOGE(TAG, "Channel timeout %ld seconds", (long)duration.count());
+        // Latiddo (0.6.31): a warning, not an error: a channel without talking ends like this
+        ESP_LOGW(TAG, "Channel timeout %ld seconds", (long)(channel_timeout::SilentMs(last, opened, now) / 1000));
     }
     return timeout;
 }

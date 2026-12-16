@@ -33,6 +33,7 @@ public:
     bool OpenAudioChannel() override;
     void CloseAudioChannel(bool send_goodbye = true) override;
     bool IsAudioChannelOpened() const override;
+    bool HasAudioChannel() const override;
     void ProcessPending() override;
 
 private:

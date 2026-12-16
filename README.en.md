@@ -5,7 +5,7 @@
   <img alt="Latiddo · Un compañero que late (a companion with a heartbeat)." src="docs/banner-claro.png" width="100%">
 </picture>
 
-[![version 0.6.30](https://img.shields.io/badge/version-v0.6.30-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/robot/latiddo-waveshare-154/latest.json)
+[![version 0.6.31](https://img.shields.io/badge/version-v0.6.31-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/robot/latiddo-waveshare-154/latest.json)
 [![license PolyForm NC 1.0.0](https://img.shields.io/badge/license-PolyForm%20NC%201.0.0-E69500?labelColor=0c0e1a)](LICENSE)
 [![boards: Waveshare 1.54 · DIY ESP32-S3](https://img.shields.io/badge/boards-Waveshare%201.54%20%C2%B7%20DIY%20ESP32--S3-7df0ff?labelColor=0c0e1a)](#boards)
 [![secrets: gitleaks](https://img.shields.io/badge/secrets-gitleaks-a59b88?labelColor=0c0e1a)](.github/workflows/gitleaks.yml)
@@ -31,8 +31,10 @@ from your browser.
 - 📋 **Your day, at hand.** Shopping list, the weather, Telegram notifications, written chat with the AI, information
   screens and the Claude Code status.
 - 🔎 **Knows and searches.** Web search: ask it anything and it tells you where the answer comes from.
+- ✏️ **Explains by drawing.** When it explains something visual (geometry, fractions, data, steps or dates),
+  it draws it on screen while it talks.
 - 🏠 **Controls your home.** Home Assistant by voice: lights, plugs and more.
-- 🔒 **Yours and private.** Your own server, no apps needed, installs from the browser, updates over Wi-Fi,
+- 🔒 **Yours and private.** Your own server, no apps needed, installs from the browser, updates over WiFi,
   and battery and power saving.
 
 ## How to install it
@@ -47,7 +49,7 @@ build the firmware yourself, go on to [Building](#building).
 
 ## This repository
 
-This repository is the firmware source of version **0.6.29**: the same code as the published binaries,
+This repository is the firmware source of version **0.6.31**: the same code as the published binaries,
 with **cosmetic changes only**. Names and personal test data (MAC, IP, BSSID, paths) were removed and
 the copyright headers changed; the logic was not touched. That is why **the binaries you build will not
 be byte-for-byte identical to the published ones**. The build also embeds the date, the time and the
@@ -73,10 +75,10 @@ your local network; ☁️/🏠 if it depends on the server you set up.
 
 | Where | When | What |
 |---|---|---|
-| ☁️/🏠 Voice and AI server: by default the xiaozhi.me one (activation through `api.tenclass.net`, the xiaozhi-esp32 default). You can set your own server in the portal | At start-up (activation check) and every time you talk to it | The xiaozhi-esp32 defaults. At start-up, a POST with the MAC, a device UUID and system data: chip, memory, partitions, version, board, **your Wi-Fi network name (SSID)**, signal, channel and **local IP**. Each time it detects «Latido», up to **2 seconds of microphone audio from before the detection, including the word itself** (as Opus); then the conversation audio until it ends, and the tools (MCP) the server asks it to use |
+| ☁️/🏠 Voice and AI server: by default the xiaozhi.me one (activation through `api.tenclass.net`, the xiaozhi-esp32 default). You can set your own server in the portal | At start-up (activation check) and every time you talk to it | The xiaozhi-esp32 defaults. At start-up, a POST with the MAC, a device UUID and system data: chip, memory, partitions, version, board, **your WiFi network name (SSID)**, signal, channel and **local IP**. Each time it detects «Latido», up to **2 seconds of microphone audio from before the detection, including the word itself** (as Opus); then the conversation audio until it ends, and the tools (MCP) the server asks it to use |
 | ☁️ `releases.latiddo.com` | When checking for updates | A GET of `latest.json` (and of the binary if you update), with no device identifier |
 | 🏠 Your network's DNS (a lookup of `releases.latiddo.com`) | Only if you use your own server and its name does not resolve, once per connection attempt | One DNS lookup, to tell whether your server's name fails or the network has no Internet («No encuentro mi servidor», I can't find my server). It does not connect to latiddo.com or send it anything |
-| ☁️ `latiddo.com/api/fallo` | Only if you send «Contar un fallo» (report a problem) from the portal | Your text, the board, the version, the exact code version (commit) and an identifier derived from the MAC (16 hex of a SHA-256): a pseudonym, not anonymous. The MAC can be rebuilt by brute force, because Espressif MACs start with a known prefix; the MAC itself is not sent. With «technical data», also the last reset reason, the uptime, the free memory, the Wi-Fi signal in dBm and the codes of the last events. Never the network, the IP, passwords or your texts |
+| ☁️ `latiddo.com/api/fallo` | Only if you send «Contar un fallo» (report a problem) from the portal | Your text, the board, the version, the exact code version (commit) and an identifier derived from the MAC (16 hex of a SHA-256): a pseudonym, not anonymous. The MAC can be rebuilt by brute force, because Espressif MACs start with a known prefix; the MAC itself is not sent. With «technical data», also the last reset reason, the uptime, the free memory, the WiFi signal in dBm and the codes of the last events. Never the network, the IP, passwords or your texts |
 | ☁️ `api.open-meteo.com` and `geocoding-api.open-meteo.com` | For the weather | The city or coordinates you set |
 | ☁️ `pool.ntp.org` | When it connects | A time request (SNTP) |
 | ☁️ `api.telegram.org` | Only if you set up Telegram | Your bot's messages, with your token |
@@ -96,15 +98,21 @@ your local network; ☁️/🏠 if it depends on the server you set up.
 
 ## First setup
 
-With no Wi-Fi set up, Latiddo creates an open `Latiddo-XXXX` network (XXXX are the last two bytes of its
-MAC) and shows a QR code on screen to join it. From that network, the page to choose your Wi-Fi is at
+With no WiFi set up, Latiddo creates an open `Latiddo-XXXX` network (XXXX are the last two bytes of its
+MAC) and shows a QR code on screen to join it. From that network, the page to choose your WiFi is at
 `http://192.168.4.1`: it tries the network before saving it and, if it can't connect, says why (wrong
 password, network not found or no answer). Once on your home network, the portal is at `http://latiddo-xxxx.local` (the same
 suffix, in lower case), at `http://latiddo.local` if no other device uses that name, and at its IP, which
 Latiddo shows on screen with a QR code if you ask it for its page.
 
 The official binaries of each version are at `https://releases.latiddo.com/robot/<board>/`, with their
-`LICENSES.txt`. Latiddo updates itself from there.
+`LICENSES.txt`. Latiddo updates itself from there. If a new version does not start properly (audio and screen
+running for a minute), it goes back to the previous one on the next restart.
+
+Latiddo draws on its own when it helps. If it does not with your AI, add this sentence to the role (in the
+xiaozhi.me console or in your server's settings). It is in Spanish because Latiddo talks in Spanish:
+
+> «Cuando expliques algo visual (geometría, fracciones, comparar datos, pasos o fechas), usa self.screen.draw mientras hablas.»
 
 ## Home Assistant: asking for state
 
@@ -122,7 +130,7 @@ of its aliases).
 
 ## Building
 
-Exact versions of 0.6.29:
+Exact versions of 0.6.31:
 
 | Part | Version |
 |---|---|
@@ -157,7 +165,7 @@ With [esptool](https://github.com/espressif/esptool) and the board on USB (`PORT
 for example `COM5` or `/dev/ttyACM0`):
 
 ```sh
-# First time: the whole flash. Erases the saved settings (Wi-Fi, reminders, habits).
+# First time: the whole flash. Erases the saved settings (WiFi, reminders, habits).
 esptool --chip esp32s3 -p PORT -b 460800 write-flash 0x0 build/merged-binary.bin
 
 # App only: keeps the settings, but does not update the assets partition.
@@ -173,7 +181,7 @@ table is `main/boards/latiddo-common/partitions_16m.csv`.
 ## Tests on the PC
 
 The logic that does not depend on the hardware (text interpreter, Focus, battery, habits, alarms,
-Telegram, Home Assistant…) has 25 test suites in `main/boards/latiddo-common/tests/`. They only need a
+Telegram, Home Assistant…) has 27 test suites in `main/boards/latiddo-common/tests/`. They only need a
 C++20 compiler:
 
 ```sh
@@ -182,7 +190,7 @@ g++ -std=c++20 -Wall -Wextra -I.. text_test.cc ../latiddo_text.cc ../latiddo_end
 ./text_test
 ```
 
-The commands for all 25 are in the `text-tests` job of `.github/workflows/latiddo.yml`. Run `info_test`
+The commands for all 27 are in the `text-tests` job of `.github/workflows/latiddo.yml`. Run `info_test`
 with `TZ=UTC0`. On Windows, `build_local.ps1` builds them with `python -m ziglang c++`.
 
 <details>

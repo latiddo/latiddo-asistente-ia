@@ -3,7 +3,7 @@
   python build.py LVGL_DIR FONTS_DIR [MAIN.cc]
 
 LVGL_DIR: LVGL 9.5 sources (the folder with src/). FONTS_DIR: font_noto_sans_basic_{16,20,30}_4.c
-(from the 78/xiaozhi-fonts component). MAIN: preview.cc (default), wifi_screens.cc, info_screens.cc, claude_notices.cc, modes_screens.cc, noserver_screens.cc. zig from pip: python -m pip install ziglang."""
+(from the 78/xiaozhi-fonts component). MAIN: preview.cc (default), wifi_screens.cc, draw_screens.cc, info_screens.cc, claude_notices.cc, modes_screens.cc, noserver_screens.cc. zig from pip: python -m pip install ziglang."""
 import concurrent.futures as cf
 import pathlib
 import struct
@@ -36,6 +36,7 @@ cc_files = [UIDIR / "latiddo_ui.cc", UIDIR / "latiddo_info_ui.cc", UIDIR / "lati
             BOARD / "latiddo_flight_rules.cc", UIDIR / "latiddo_menu_ui.cc", BOARD / "latiddo_menu.cc", HERE / MAIN]
 cc_files += [UIDIR / "latiddo_game_ui.cc"]  # «Reflejos» (0.6.8)
 cc_files += [BOARD / "latiddo_server_rules.cc"]  # «No encuentro mi servidor» (0.6.30)
+cc_files += [BOARD / "latiddo_draw_rules.cc", UIDIR / "latiddo_draw_ui.cc"]  # self.screen.draw (0.6.31)
 c_files += [BOARD / "latiddo_heart_happy.c"]  # its heart on a new record
 c_files += [BOARD / "latiddo_heart_scared.c"]  # its heart on a false start (0.6.13)
 
@@ -62,7 +63,9 @@ rsp.write_text(chr(10).join('"%s"' % str(o).replace(chr(92), "/") for o in objs)
 r = subprocess.run(ZIG + ["c++", "-o", str(exe), "@" + str(rsp)], capture_output=True, text=True)
 if r.returncode:
     raise SystemExit("LINK FAILED\n" + r.stderr[-4000:])
-r = subprocess.run([str(exe)], cwd=HERE, capture_output=True, text=True)
+# the previews print «» and accents: UTF-8 both ways, whatever the console
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+r = subprocess.run([str(exe)], cwd=HERE, capture_output=True, encoding="utf-8", errors="replace")
 print(r.stdout, r.stderr[-2000:])
 if r.returncode:
     raise SystemExit(f"preview exited {r.returncode}")

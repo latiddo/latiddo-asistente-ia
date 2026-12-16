@@ -114,6 +114,9 @@ private:
     // only when the screen is free and ends when it is needed. True while it is on (nothing else
     // over it, no scenes, no sleep).
     bool GameTick();
+    // self.screen.draw (latiddo_draw, 0.6.31): the drawing over everything while it explains;
+    // true while it is on screen
+    bool DrawTick();
 
     // The calm flight mode (latiddo_flight): the calm face (descanso.gif; bloque_hecho.gif at the
     // landing), its band at the bottom, its full screens (a notice, the breathing) and the top

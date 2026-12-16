@@ -21,9 +21,11 @@
 //   image check (esp_ota_end) are right. Then a restart. NVS (Wi-Fi, settings, reminders, habits)
 //   and the assets are never touched.
 // - Going back: the bootloader's rollback (CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE): the new app
-//   starts «pending»; it becomes valid kConfirmMs after it reached the home Wi-Fi (OnConnected),
-//   or when the Xiaozhi server answered (main/ota.cc). A crash or a restart before that: the
-//   bootloader starts the previous app again, and the portal says so (status "rolled_back").
+//   starts «pending»; 0.6.31: it becomes valid kConfirmMs after the audio service and the screen
+//   started (OnStarted, from Application::Initialize), with or without Wi-Fi; the AI's server
+//   answering no longer confirms it (application.cc). Rule: latiddo_ota_rules::KeepNewApp. A crash
+//   or a restart before that: the bootloader starts the previous app again, and the portal says so
+//   (status "rolled_back").
 //   «Volver a la versión anterior» (Back) starts the other slot's app on purpose, when it is valid.
 // - The download runs in its own task at low priority, with the Wi-Fi out of its power save (0.6.8);
 //   the robot goes on working meanwhile and its screen shows «Actualizando 45 %».
@@ -32,7 +34,9 @@ namespace latiddo_ota {
 constexpr int kConfirmMs = 60 * 1000;
 
 void Init();           // once at start-up: notes the rollback / pending state
-void OnConnected();    // the home Wi-Fi is up (latiddo_portal): the confirmation timer
+// Application::Initialize, once the audio service and the screen are up (0.6.31): the confirmation
+// timer of a new version (kConfirmMs), with or without Wi-Fi
+void OnStarted(bool audio_started, bool display_started);
 
 // Portal (any task). False and `error` in Spanish when it cannot start.
 bool Check(std::string* error);

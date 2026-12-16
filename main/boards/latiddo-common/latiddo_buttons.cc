@@ -15,6 +15,7 @@
 #include "latiddo_activity.h"
 #include "latiddo_alarms.h"
 #include "latiddo_claude.h"
+#include "latiddo_draw.h"
 #include "latiddo_flight.h"
 #include "latiddo_game.h"
 #include "latiddo_habits.h"
@@ -234,6 +235,9 @@ void MainClick() {
     }
     if (latiddo_server::HandleRetryClick()) {
         return;  // the check at start-up fails: retry now, at most one every 10 s (0.6.30)
+    }
+    if (latiddo_draw::HandleClick()) {
+        return;  // a drawing on screen (0.6.31): the click only takes it away, it does not cut or listen
     }
     if (latiddo_game::Click()) {
         return;  // «Reflejos»: «Otra» on a result, else the click of the press that answered

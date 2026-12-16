@@ -1569,7 +1569,6 @@ esp_err_t FromPortal(httpd_req_t* req) {
 void Start() {
     WatchWifi();
     latiddo_ota::Init();         // once: what the last update left (it went back?)
-    latiddo_ota::OnConnected();  // a new version: confirmed after a while on the home Wi-Fi
     std::lock_guard<std::mutex> lock(server_mutex);
     StartMdns();
     if (server != nullptr) {

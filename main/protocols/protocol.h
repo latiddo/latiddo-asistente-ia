@@ -63,6 +63,9 @@ public:
     virtual bool OpenAudioChannel() = 0;
     virtual void CloseAudioChannel(bool send_goodbye = true) = 0;
     virtual bool IsAudioChannelOpened() const = 0;
+    // Latiddo (0.6.31): a channel exists, even timed out (IsAudioChannelOpened says no then): it can
+    // still be closed. A timed-out one left open closed itself later, over the next channel.
+    virtual bool HasAudioChannel() const = 0;
     virtual bool SendAudio(std::unique_ptr<AudioStreamPacket> packet) = 0;
     // Called in the existing application/network-send context, never a timer callback.
     virtual void ProcessPending() {}
@@ -88,6 +91,8 @@ protected:
     bool error_occurred_ = false;
     std::string session_id_;
     std::chrono::time_point<std::chrono::steady_clock> last_incoming_time_;
+    // Latiddo (0.6.31): when this channel was opened; the silence counts from it too (channel_timeout.h)
+    std::chrono::time_point<std::chrono::steady_clock> opened_time_;
 
     virtual bool SendText(const std::string& text) = 0;
     virtual void SetError(const std::string& message);

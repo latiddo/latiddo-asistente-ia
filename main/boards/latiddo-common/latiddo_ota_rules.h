@@ -2,6 +2,7 @@
 #define LATIDDO_OTA_RULES_H
 
 #include <cctype>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -80,6 +81,22 @@ inline bool SameSha256(const std::string& hex, const unsigned char* digest) {
         }
     }
     return true;
+}
+
+// 0.6.31: when a new app (pending, after an update) is kept. Only Latiddo confirms it, never the
+// answer of the AI's server: confirm_ms after the audio service and the screen are up, with or
+// without Wi-Fi (a good version never goes back for being switched off without Wi-Fi). A crash or a
+// restart before that: the bootloader starts the previous app again.
+// ReadyAt: the time it counts from (now), or -1 when the audio or the screen did not start (then
+// it is never confirmed: the next restart goes back).
+inline int64_t ReadyAt(bool audio_started, bool display_started, int64_t now_ms) {
+    return audio_started && display_started ? now_ms : -1;
+}
+enum class Keep { kNothing, kWait, kNow };  // not pending: nothing to do
+inline Keep KeepNewApp(bool pending, int64_t ready_ms, int64_t now_ms, int64_t confirm_ms) {
+    if (!pending) return Keep::kNothing;
+    if (ready_ms < 0 || now_ms < ready_ms) return Keep::kWait;
+    return now_ms - ready_ms >= confirm_ms ? Keep::kNow : Keep::kWait;
 }
 
 }  // namespace latiddo_ota_rules

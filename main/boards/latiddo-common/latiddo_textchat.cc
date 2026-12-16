@@ -32,6 +32,7 @@ constexpr size_t kKeep = 4;  // the answers kept for Result()
 std::atomic<bool> busy{false};
 std::atomic<bool> silent{false};
 std::atomic<bool> telegram_turn{false};  // the turn now is Telegram's (Private)
+std::atomic<bool> sent{false};           // 0.6.31: the turn's text went to the server
 std::mutex mutex;                 // the turn's texts (the network task adds, the application task ends)
 rules::Turn turn;
 uint32_t turn_id = 0;             // the current one, or the last
@@ -73,12 +74,13 @@ void EndWindow(rules::Close why, bool close) {
     had_window = false;
     static const char* const kWhy[] = {"2 min without writing", "ended by the user", "erased",
                                        "the voice goes on", "the AI said goodbye", "no answer",
-                                       "the connection closed"};
+                                       "the connection closed", "a message from the other channel"};
     ESP_LOGI(TAG, "Text chat: conversation over (%s)%s", kWhy[static_cast<int>(why)],
              portal ? "" : ", not shown in the portal");
     latiddo_chat::ConversationOver(shown ? rules::Separator(why) : std::string());
     auto& app = Application::GetInstance();
-    if (close && !busy.load() && app.GetDeviceState() == kDeviceStateIdle && app.LatiddoChannelOpen()) {
+    // 0.6.31: a timed-out channel too (LatiddoChannelExists): left open, its close came over the next one
+    if (close && !busy.load() && app.GetDeviceState() == kDeviceStateIdle && app.LatiddoChannelExists()) {
         app.LatiddoEndConversation("text chat: conversation over");
     }
 }
@@ -154,9 +156,14 @@ uint32_t Start(Channel ch, const std::string& text, std::string* refusal,
         turn_id++;
         if (turn_id == 0) turn_id = 1;
     }
-    const bool again = alive.load() && app.LatiddoChannelOpen();  // the open conversation goes on
+    // the open conversation goes on: its connection is open and the message comes from the same channel
+    const bool connected = app.LatiddoChannelOpen();
+    const bool again = rules::SameConversation(alive.load(), connected, channel, ch);
+    // 0.6.31: from the other channel (Telegram / portal): a new conversation on a new connection
+    const bool other = alive.load() && connected && channel != ch;
     if (!again && alive.load()) {
-        EndWindow(rules::Close::kConnection, false);  // its connection is gone: a new one
+        // its connection is gone, or the other channel: a new one
+        EndWindow(other ? rules::Close::kChannel : rules::Close::kConnection, false);
     }
     channel = ch;
     on_done = std::move(on_answer);
@@ -165,6 +172,7 @@ uint32_t Start(Channel ch, const std::string& text, std::string* refusal,
     window_end_us = 0;
     silent = !speak;
     telegram_turn = ch == Channel::kTelegram;
+    sent = false;
     alive = true;
     if (ch == Channel::kPortal) portal_in = true;
     busy = true;
@@ -173,7 +181,7 @@ uint32_t Start(Channel ch, const std::string& text, std::string* refusal,
              static_cast<unsigned>(rules::Chars(cleaned)), ChannelName(ch), speak ? "aloud" : "silent",
              again ? "same conversation" : "new conversation");
     latiddo_activity::Notify("text chat");
-    if (!app.LatiddoSendText(cleaned)) {
+    if (!app.LatiddoSendText(cleaned, other)) {
         busy = false;
         silent = false;
         telegram_turn = false;
@@ -253,6 +261,16 @@ void Heard(const char* stt) {
     rules::Heard(&turn, stt);
 }
 
+void Sent() {
+    if (busy.load()) sent = true;
+}
+
+void NotDone(const char* tool) {
+    if (!busy.load() || tool == nullptr) return;
+    std::lock_guard<std::mutex> lock(mutex);
+    rules::NotDone(&turn, tool);
+}
+
 void Said(const char* sentence) {
     if (!busy.load() || sentence == nullptr) return;
     std::lock_guard<std::mutex> lock(mutex);
@@ -263,6 +281,7 @@ void Over(rules::End how) {
     if (!busy.load()) {
         return;
     }
+    how = rules::Settle(how, sent.load());  // 0.6.31: over before the text went: «no he podido enviarlo»
     std::string answer;
     size_t tools = 0;
     uint32_t id = 0;
@@ -276,7 +295,8 @@ void Over(rules::End how) {
         done.emplace_back(id, answer);
         while (done.size() > kKeep) done.pop_front();
     }
-    static const char* const kHow[] = {"answered", "no answer in time", "the voice took over", "no server"};
+    static const char* const kHow[] = {"answered", "no answer in time", "the voice took over", "no server",
+                                       "not sent (the turn ended before)"};
     ESP_LOGI(TAG, "Text chat: %s in %lld ms, %u characters, %u tools (%s)", kHow[static_cast<int>(how)],
              static_cast<long long>((esp_timer_get_time() - started_us) / 1000),
              static_cast<unsigned>(rules::Chars(answer)), static_cast<unsigned>(tools), ChannelName(channel));
@@ -288,6 +308,7 @@ void Over(rules::End how) {
     busy = false;
     silent = false;
     telegram_turn = false;
+    sent = false;
     // 0.6.29: the conversation after the turn
     auto& app = Application::GetInstance();
     const bool open = app.LatiddoChannelOpen();

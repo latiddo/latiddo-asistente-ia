@@ -116,7 +116,9 @@ if (-not $NoTests) {
         @("home_test", "home_test.cc ../latiddo_home_rules.cc ../latiddo_websearch_rules.cc ../latiddo_json.cc"),
         @("telegram_test", "telegram_test.cc ../latiddo_telegram_rules.cc ../latiddo_shopping_rules.cc ../latiddo_websearch_rules.cc ../latiddo_json.cc"),
         @("infos_test", "infos_test.cc"),
-        @("wifi_setup_test", "wifi_setup_test.cc ../esp-wifi-connect/wifi_setup_rules.cc"))
+        @("wifi_setup_test", "wifi_setup_test.cc ../esp-wifi-connect/wifi_setup_rules.cc"),
+        @("draw_test", "draw_test.cc ../latiddo_draw_rules.cc"),
+        @("channel_test", "channel_test.cc"))
     $env:TZ = "UTC0"
     foreach ($t in $list) {
         $exe = Join-Path $bin "$($t[0]).exe"
@@ -176,6 +178,11 @@ foreach ($b in $which) {
         Write-Host "  WARNING: $page did not match portal/index.html in $short; built with the regenerated one. Commit it." -ForegroundColor Yellow
         $summary += "$($p.name): $pageNote"
     }
+    # 0.6.31: the app's date and time (esp_app_desc, what the portal and the OTA show) are those of
+    # the last time esp_app_desc.c was compiled; an incremental build does not compile it again, so
+    # it kept an old date. Deleting its object compiles it now: the real date of this build.
+    $appDesc = "$wt\build\esp-idf\esp_app_format\CMakeFiles\__idf_esp_app_format.dir\esp_app_desc.c.obj"
+    if (Test-Path $appDesc) { Remove-Item $appDesc -Force }
     $t0 = Get-Date
     # ESP-IDF's environment in a child process (export.ps1 changes PATH and IDF_* for the session)
     $cmd = @"

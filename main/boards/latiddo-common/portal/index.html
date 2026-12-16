@@ -454,6 +454,13 @@ font-size:14px;line-height:1.4}
 .chatform{display:flex;gap:8px;margin-top:10px}
 .chatform input{flex:1;min-width:0}
 .chatform .btn{flex:none;padding:0 18px}
+/* 0.6.31: «↺ Repetir» (the last message back in the box, not sent) and «Reintentar» in the bubble of
+   «Tu servidor de la IA no contesta ahora» (it sends that message again) */
+.chatform .again{flex:none;min-height:0;padding:0 12px;white-space:nowrap}
+.chatform .again:disabled{opacity:.45;cursor:default}
+.bubble .retry{display:block;margin-top:7px;background:none;border:1px solid rgba(125,240,255,.55);border-radius:999px;
+color:#7DF0FF;font:inherit;font-weight:700;padding:3px 12px;cursor:pointer}
+.bubble .retry:hover{background:rgba(125,240,255,.12)}
 /* the messages scroll inside; the row of questions and shortcuts and the box to write always below them */
 .chatlog{height:min(56vh,460px);min-height:220px;overflow-y:auto;padding:4px 2px;overscroll-behavior:contain}
 
@@ -489,6 +496,7 @@ h1 .sub{font-size:11px;letter-spacing:.22em}
 .nav a:not(.active){padding:8px 12px}
 .nav a:not(.active) .nl,.nav a:not(.active) small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .bubble{font-size:13px;padding:7px 11px}
+.chatform .again{padding:0 14px}.chatform .again-t{display:none}  /* 0.6.31: only «↺», the box keeps its width */
 .chatlog{height:52vh;min-height:220px}
 .sugg{gap:6px}
 .cl-rings{grid-template-columns:1fr;gap:10px}
@@ -627,7 +635,7 @@ body.fit .wx .big{font-size:24px}
           <div class="sugg" id="sugg" role="group" aria-label="Acciones: se envían al tocarlas; si falta un dato, Latiddo lo pregunta">
             <button type="button">Recordatorio</button><button type="button">Temporizador</button><button type="button">Nuevo hábito</button><button type="button">Focus</button><button type="button">Juega</button>
           </div>
-          <form class="chatform" data-chat autocomplete="off"><input type="text" maxlength="300" placeholder="Escríbele a Latiddo…" aria-label="Mensaje"><button class="btn" type="submit">Enviar</button></form>
+          <form class="chatform" data-chat autocomplete="off"><input type="text" maxlength="300" placeholder="Escríbele a Latiddo…" aria-label="Mensaje"><button class="soft again" type="button" data-again title="Repetir: pone aquí tu último mensaje, sin enviarlo" aria-label="Repetir">↺<span class="again-t"> Repetir</span></button><button class="btn" type="submit">Enviar</button></form>
           <p class="note hidden" id="c-note">Para hablar por escrito con la IA necesitas tu propio servidor (Ajustes → Avanzado → Servidor de la IA).</p>
         </div>
       </div>
@@ -1041,7 +1049,7 @@ body.fit .wx .big{font-size:24px}
 "use strict";
 const $=id=>document.getElementById(id);
 const DEMO=location.protocol==="file:"||location.search.indexOf("demo")>=0,demoT0=Date.now();
-let demoRep={state:"idle",at:0};
+let demoRep={state:"idle",at:0},demoAiRetried=false;
 const DAYS=["dom","lun","mar","mié","jue","vie","sáb"],MONTHS=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 let st=null,today=null,skew=0,got=0,failSince=0;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
@@ -1203,6 +1211,8 @@ function demo(path,opt){
   const clock={clock:true,now,date:ymd(now),time:hm(now)};
   if(path==="/api/chat"&&opt&&opt.method==="POST"&&(JSON.parse(opt.body).end||JSON.parse(opt.body).clear))
     return JSON.parse(opt.body).clear?{ok:true,reply:"Conversación borrada: empezamos de cero."}:{ok:false,reply:"No hay ninguna conversación abierta con la IA."};
+  if(path==="/api/chat"&&opt&&opt.method==="POST"&&/ai=down/.test(location.search)&&/eiffel/i.test(JSON.parse(opt.body).text)){demoAiRetried=true;
+    return{reply:"Unos 330 metros con la antena; sin ella, 300.",action:"ai_text",need:null}}
   if(path==="/api/chat"&&opt&&opt.method==="POST"){const t=JSON.parse(opt.body).text.toLowerCase().trim().replace(/[¿?.!]/g,"");
     const ask={"recordatorio":"¿Cuándo y qué te recuerdo? Por ejemplo: «en 10 min sacar la ropa» o «a las 18:00 llamar a mamá».",
       "temporizador":"¿De cuánto tiempo? Por ejemplo: «10 min» o «1 hora».","focus":"¿De cuántos minutos? Por ejemplo: «25» o «50 con 10 de descanso».",
@@ -1221,7 +1231,9 @@ function demo(path,opt){
     {from:"me",text:"recuérdame comprar comida"},{from:"bot",text:"¿A qué hora? Por ejemplo: «a las 18:00» o «mañana a las 9»."},
     {from:"me",text:"a las 2 de la tarde"},{from:"bot",text:"✓ Te lo recordaré mañana a las 14:00: comprar comida"},
     {from:"me",text:"qué tengo hoy"},{from:"bot",text:"Hoy:\n• hoy 15:55 · Llamar a mamá\n• hoy 18:33 · Sacar la basura\n• Temporizador (pasta): quedan 7 min\n• Focus · bloque 2: quedan 15 min"},
-    {from:"me",text:"silencio 30 min"},{from:"bot",text:"✓ Silencio durante 30 min: sin pitidos hasta las 16:01"}],
+    {from:"me",text:"silencio 30 min"},{from:"bot",text:"✓ Silencio durante 30 min: sin pitidos hasta las 16:01"}].concat(
+    // 0.6.31: ?demo&ai=down, the last answer is «no contesta» («Reintentar» in it)
+    /ai=down/.test(location.search)&&!demoAiRetried?[{from:"me",text:"¿cuánto mide la torre Eiffel?"},{from:"bot",text:"Tu servidor de la IA no contesta ahora: prueba en un momento."}]:[]),
     ai:{on:false,busy:false,open:false,left_s:0,id:0,boot:1}}
   if(path==="/api/city"&&opt&&opt.method==="POST"){const b=JSON.parse(opt.body);demoCity=b.name?b:null;return{ok:true,message:b.name?"Ciudad guardada: "+b.name:"Ciudad quitada"}}
   if(path==="/api/settings"&&opt&&opt.method==="POST"&&JSON.parse(opt.body).claude){Object.assign(demoClaudeSet,JSON.parse(opt.body).claude);return{ok:true,message:"Guardado."}}
@@ -1777,9 +1789,13 @@ let chat=[];
 // The robot's messages start with "💛 " (page only; the API sends the plain text)
 // "78 %" never split over two lines
 const keep=t=>esc(t).replace(/(\d) %/g,"$1&nbsp;%");
-function bubbles(list){return list.map(m=>m.from==="me"?'<div class="bubble me">'+keep(m.text)+'</div>'
+// 0.6.31: the user's last message (for «↺ Repetir» and «Reintentar»)
+function lastMine(list,upto){for(let i=(upto===undefined?list.length:upto)-1;i>=0;i--)if(list[i].from==="me")return list[i].text;return""}
+// «Tu servidor de la IA no contesta ahora»: «Reintentar» inside it, only on the last message of the chat
+const aiDown=(m,i,list)=>i===list.length-1&&m.from==="bot"&&m.text.indexOf("Tu servidor de la IA no contesta ahora")===0&&!!lastMine(list,i);
+function bubbles(list){return list.map((m,i)=>m.from==="me"?'<div class="bubble me">'+keep(m.text)+'</div>'
   :m.from==="sys"?'<div class="sep">'+esc(m.text)+'</div>'  // 0.6.29: «— Fin de la conversación (…) —»
-  :'<div class="bubble bot">💛 '+keep(m.text)+'</div>').join("")}
+  :'<div class="bubble bot">💛 '+keep(m.text)+(aiDown(m,i,list)&&!aiWaiting?'<button type="button" class="retry" data-retry="'+i+'">Reintentar</button>':"")+'</div>').join("")}
 // 0.6.28: with the user's own AI server, what the robot does not understand goes to the AI (its answer
 // comes a few seconds later: «escribiendo…» meanwhile); with xiaozhi.me, a line says what it needs
 const chatAi=()=>!!(st&&st.server&&st.server.custom);
@@ -1790,7 +1806,7 @@ function renderChatHead(){
 }
 function renderChat(){
   $("c-clear").classList.toggle("hidden",!chat.length);
-  document.querySelectorAll("[data-chat] button").forEach(b=>b.disabled=aiWaiting);  // one message at a time
+  document.querySelectorAll("[data-chat] button").forEach(b=>b.disabled=aiWaiting||(b.hasAttribute("data-again")&&!lastMine(chat)));  // one message at a time
   $("c-msgs").innerHTML=chat.length||aiWaiting?bubbles(chat)+(aiWaiting?'<div class="bubble bot typing">💛 escribiendo…</div>':""):
     '<div class="empty">Escríbele como le hablarías: «recuérdame llamar a mamá a las 18:00», «silencio 30 min» o «qué tengo hoy». Recordatorios, temporizadores, Focus, hábitos, silencio y volumen. Por escrito no habla: solo lo hace (los avisos suenan como siempre).'+
     (chatAi()?' Lo demás se lo pregunta a la IA y te contesta aquí; recuerda la conversación 2 min después de cada respuesta («adiós» o «Terminar» la cierran).':'')+'</div>';
@@ -1852,6 +1868,14 @@ async function sendChat(text){
 document.querySelectorAll("[data-chat]").forEach(f=>f.addEventListener("submit",e=>{
   e.preventDefault();const i=f.querySelector("input"),t=i.value.trim();if(!t)return;i.value="";sendChat(t);
 }));
+// 0.6.31: «↺ Repetir» puts the last message in the box (to send it as it is or change it first); never sends
+document.querySelectorAll("[data-chat] [data-again]").forEach(b=>b.addEventListener("click",()=>{
+  const t=lastMine(chat),i=b.form.querySelector("input");if(!t)return;i.value=t;i.focus();i.setSelectionRange(t.length,t.length);
+}));
+// «Reintentar» (in the bubble of «Tu servidor de la IA no contesta ahora»): that message again, as sent
+$("c-msgs").addEventListener("click",e=>{const b=e.target.closest("[data-retry]");if(!b||aiWaiting)return;
+  const t=lastMine(chat,+b.dataset.retry);if(t)sendChat(t);
+});
 
 /* ---------- Ajustes ---------- */
 function renderSettings(){

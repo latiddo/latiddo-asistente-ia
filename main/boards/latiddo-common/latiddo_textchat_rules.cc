@@ -146,6 +146,7 @@ std::string ToolLabel(const std::string& name) {
         {"self_home", "casa"},
         {"self_silence", "modo silencio"},
         {"self_audio_speaker", "volumen"},
+        {"self_screen_draw", "dibujo"},  // 0.6.31: before «self_screen»
         {"self_screen", "pantalla"},
         {"self_claude", "Claude"},
         {"self_portal", "portal"},
@@ -166,6 +167,31 @@ std::string ToolLabel(const std::string& name) {
     return out;
 }
 
+namespace {
+
+// «self.screen.draw» and «self_screen_draw» are the same tool
+std::string ToolKey(const std::string& name) {
+    std::string k = Clean(name);
+    std::replace(k.begin(), k.end(), '.', '_');
+    return k;
+}
+
+}  // namespace
+
+void NotDone(Turn* t, const std::string& tool) {
+    const std::string k = ToolKey(tool);
+    if (k.empty()) return;
+    if (std::find(t->not_done.begin(), t->not_done.end(), k) == t->not_done.end()) {
+        t->not_done.push_back(k);
+    }
+}
+
+const char* const kNotSentText = "No he podido enviarlo: prueba otra vez.";
+
+End Settle(End how, bool sent) {
+    return how == End::kDone && !sent ? End::kNotSent : how;
+}
+
 std::string Answer(const Turn& t, End how) {
     std::string text;
     for (const auto& s : t.sentences) {
@@ -174,11 +200,17 @@ std::string Answer(const Turn& t, End how) {
     }
     std::vector<std::string> labels;
     for (const auto& name : t.tools) {
+        if (std::find(t.not_done.begin(), t.not_done.end(), ToolKey(name)) != t.not_done.end()) {
+            continue;  // 0.6.31: it did nothing
+        }
         const std::string l = ToolLabel(name);
         if (!l.empty() && std::find(labels.begin(), labels.end(), l) == labels.end()) labels.push_back(l);
     }
     if (how == End::kNoServer) {
         return "Tu servidor de la IA no contesta ahora: prueba en un momento.";
+    }
+    if (how == End::kNotSent) {
+        return kNotSentText;
     }
     if (text.empty()) {
         switch (how) {
@@ -221,8 +253,13 @@ std::string Separator(Close why) {
         case Close::kFarewell: reason = "la IA se ha despedido"; break;
         case Close::kNoAnswer: reason = "la IA no contestó"; break;
         case Close::kConnection: reason = "se cerró la conexión"; break;
+        case Close::kChannel: return "— Fin de la conversación —";  // nothing of Telegram in the portal
     }
     return std::string("— Fin de la conversación (") + reason + ") —";
+}
+
+bool SameConversation(bool alive, bool connected, Channel last, Channel now) {
+    return alive && connected && last == now;
 }
 
 bool AiAnswers(bool open, bool ai_last, bool local_waiting, bool complete_order) {

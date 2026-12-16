@@ -386,23 +386,53 @@ void Init() {
     other = other_version;
 }
 
-void OnConnected() {
+namespace {
+
+int64_t ready_ms = -1;  // when the audio service and the screen were up (rules::ReadyAt)
+
+bool Pending() {
     const esp_partition_t* running = esp_ota_get_running_partition();
     esp_ota_img_states_t st;
-    if (running == nullptr || esp_ota_get_state_partition(running, &st) != ESP_OK || st != ESP_OTA_IMG_PENDING_VERIFY ||
-        confirm_timer != nullptr) {
+    return running != nullptr && esp_ota_get_state_partition(running, &st) == ESP_OK &&
+           st == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+void ConfirmTick(void*) {
+    const int64_t now = esp_timer_get_time() / 1000;
+    switch (rules::KeepNewApp(Pending(), ready_ms, now, kConfirmMs)) {
+        case rules::Keep::kNow:
+            if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
+                ESP_LOGI(TAG, "%s confirmed: it stays", LATIDDO_VERSION);
+            }
+            break;
+        case rules::Keep::kWait:  // only with a clock gone wrong: once more, the rest of the wait
+            esp_timer_start_once(confirm_timer, static_cast<uint64_t>(kConfirmMs) * 1000);
+            break;
+        case rules::Keep::kNothing:
+            break;
+    }
+}
+
+}  // namespace
+
+void OnStarted(bool audio_started, bool display_started) {
+    Init();  // what the last update left, with or without Wi-Fi
+    if (!Pending() || confirm_timer != nullptr) {
+        return;
+    }
+    ready_ms = rules::ReadyAt(audio_started, display_started, esp_timer_get_time() / 1000);
+    if (ready_ms < 0) {
+        ESP_LOGW(TAG, "%s is new but the %s did not start: not confirmed (a restart goes back)", LATIDDO_VERSION,
+                 audio_started ? "screen" : "audio");
         return;
     }
     esp_timer_create_args_t args = {};
-    args.callback = [](void*) {
-        if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) {
-            ESP_LOGI(TAG, "%s confirmed: it stays", LATIDDO_VERSION);
-        }
-    };
+    args.callback = ConfirmTick;
     args.name = "latiddo_ota";
     if (esp_timer_create(&args, &confirm_timer) == ESP_OK) {
         esp_timer_start_once(confirm_timer, static_cast<uint64_t>(kConfirmMs) * 1000);
-        ESP_LOGI(TAG, "%s is new: confirmed in %d s if it keeps working", LATIDDO_VERSION, kConfirmMs / 1000);
+        ESP_LOGI(TAG, "%s is new: confirmed in %d s if it keeps working (with or without Wi-Fi)", LATIDDO_VERSION,
+                 kConfirmMs / 1000);
     }
 }
 

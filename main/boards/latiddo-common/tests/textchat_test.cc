@@ -126,6 +126,80 @@ int main() {
     Heard(&none, "%  ");
     Check("Heard: «%» alone is no tool", none.tools.empty());
 
+    // ---- 0.6.31: a tool that did nothing, the drawing's label, a text that never went
+    Turn tg;  // Telegram: the AI called self.screen.draw, the tool said «no se ha dibujado»
+    Heard(&tg, "% self_screen_draw");
+    NotDone(&tg, "self.screen.draw");
+    Said(&tg, "El teorema dice que a² + b² = c².");
+    Same("NotDone: a blocked drawing: no 🔧 line", Answer(tg, End::kDone), "El teorema dice que a² + b² = c².");
+    Turn tg2;  // the same, the tool's answer before the server's echo
+    NotDone(&tg2, "self.screen.draw");
+    Heard(&tg2, "% self_screen_draw");
+    Heard(&tg2, "% self_web_search");
+    Said(&tg2, "Te lo explico.");
+    Same("NotDone: in any order; the other tools stay", Answer(tg2, End::kDone),
+         "Te lo explico.\n\xF0\x9F\x94\xA7 búsqueda en internet");
+    Turn drawn;  // the portal: it drew
+    Heard(&drawn, "% self_screen_draw");
+    Said(&drawn, "Mira la pantalla.");
+    Same("ToolLabel: a drawing -> «🔧 dibujo»", Answer(drawn, End::kDone), "Mira la pantalla.\n\xF0\x9F\x94\xA7 dibujo");
+    Same("ToolLabel: the other screen tools stay «pantalla»", ToolLabel("self_screen_set_brightness"), "pantalla");
+    Turn only_blocked;  // nothing said, only the blocked drawing
+    Heard(&only_blocked, "% self_screen_draw");
+    NotDone(&only_blocked, "self_screen_draw");
+    Same("NotDone: nothing said, nothing done -> «no ha dicho nada», no 🔧", Answer(only_blocked, End::kDone),
+         "La IA no ha dicho nada.");
+    // 17:45 on the DIY: the channel closed under the turn before the text went
+    Check("Settle: done but never sent -> not sent", Settle(End::kDone, false) == End::kNotSent);
+    Check("Settle: done and sent -> done", Settle(End::kDone, true) == End::kDone);
+    Check("Settle: the voice took over stays so", Settle(End::kInterrupted, false) == End::kInterrupted);
+    Check("Settle: no server stays so", Settle(End::kNoServer, false) == End::kNoServer);
+    Same("Answer: not sent", Answer(none, Settle(End::kDone, false)), "No he podido enviarlo: prueba otra vez.");
+    Same("Answer: not sent, even with something heard", Answer(drawn, End::kNotSent), kNotSentText);
+
+    // ---- 0.6.31: the other channel starts a new conversation (DIY 14:29: Telegram, then the portal)
+    Check("Same conversation: portal after portal", SameConversation(true, true, Channel::kPortal, Channel::kPortal));
+    Check("Same conversation: Telegram after Telegram",
+          SameConversation(true, true, Channel::kTelegram, Channel::kTelegram));
+    Check("New conversation: the portal after Telegram", !SameConversation(true, true, Channel::kTelegram, Channel::kPortal));
+    Check("New conversation: Telegram after the portal", !SameConversation(true, true, Channel::kPortal, Channel::kTelegram));
+    Check("New conversation: the connection is gone", !SameConversation(true, false, Channel::kPortal, Channel::kPortal));
+    Check("New conversation: none open", !SameConversation(false, true, Channel::kPortal, Channel::kPortal));
+    Same("Separator: the other channel (nothing of Telegram in the portal)", Separator(Close::kChannel),
+         "— Fin de la conversación —");
+
+    // ---- 0.6.31: pieces that start or end with a space are joined with one (Telegram 16:20: the words
+    // came glued from the server, «Mira, enun triángulo rectángulo» = 33 bytes as logged; here, never)
+    {
+        Turn e1;
+        Said(&e1, "Mira, en");
+        Said(&e1, " un triángulo rectángulo");
+        Same("Edges: «en» + « un triángulo»", Answer(e1, End::kDone), "Mira, en un triángulo rectángulo");
+        Turn e2;
+        Said(&e2, "Mira, en ");
+        Said(&e2, "un triángulo rectángulo");
+        Same("Edges: «en » + «un triángulo»", Answer(e2, End::kDone), "Mira, en un triángulo rectángulo");
+        Turn e3;
+        Said(&e3, "Mira, en");
+        Said(&e3, "un triángulo rectángulo");
+        Same("Edges: no space on either side: one between", Answer(e3, End::kDone), "Mira, en un triángulo rectángulo");
+        Turn e4;
+        Said(&e4, "  Mira, en un triángulo rectángulo, o sea con un ángulo de noventa grados,  ");
+        Said(&e4, "  el lado más largo se llama hipotenusa.  ");
+        Same("Edges: spaces at both ends, once; the inside ones kept", Answer(e4, End::kDone),
+             "Mira, en un triángulo rectángulo, o sea con un ángulo de noventa grados, el lado más largo se llama hipotenusa.");
+        Turn e5;
+        Said(&e5, "Mira, en un triángulo rectángulo");
+        Said(&e5, " el teorema dice que si sumas los cuadrados de los catetos ");
+        Said(&e5, " te da el cuadrado de la hipotenusa.");
+        Same("Edges: three pieces (16:20), every space kept", Answer(e5, End::kDone),
+             "Mira, en un triángulo rectángulo el teorema dice que si sumas los cuadrados de los catetos te da el "
+             "cuadrado de la hipotenusa.");
+        Same("Edges: glued words from the server stay as they came (nothing to split)",
+             Answer([] { Turn g; Said(&g, "Mira, enun triángulo rectángulo"); return g; }(), End::kDone),
+             "Mira, enun triángulo rectángulo");
+    }
+
     // ---- 0.6.29: the end mark, the window, the separators, who answers
     Turn fw;
     Said(&fw, "¡Hasta luego, que vaya bien! END");

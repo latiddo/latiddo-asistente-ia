@@ -9,6 +9,7 @@
 #include <cJSON.h>
 #include <cstring>
 #include "assets/lang_config.h"
+#include "channel_generation.h"
 
 #define TAG "WS"
 
@@ -71,6 +72,10 @@ bool WebsocketProtocol::IsAudioChannelOpened() const {
     return websocket_ != nullptr && websocket_->IsConnected() && !error_occurred_ && !IsTimeout();
 }
 
+bool WebsocketProtocol::HasAudioChannel() const {
+    return websocket_ != nullptr;
+}
+
 void WebsocketProtocol::CloseAudioChannel(bool send_goodbye) {
     (void)send_goodbye;  // Websocket doesn't need to send goodbye message
     websocket_.reset();
@@ -86,6 +91,12 @@ bool WebsocketProtocol::OpenAudioChannel() {
     }
 
     error_occurred_ = false;
+    opened_time_ = std::chrono::steady_clock::now();  // Latiddo (0.6.31): a new channel is not «timed out»
+
+    // Latiddo (0.6.31): the socket this one replaces is not the channel any more: its «disconnected»
+    // (now, or later) must not close the new one (channel_generation.h)
+    const uint32_t generation = channel_generation::Next(&channel_generation_);
+    websocket_.reset();
 
     auto network = Board::GetInstance().GetNetwork();
     websocket_ = network->CreateWebSocket(1);
@@ -169,7 +180,11 @@ bool WebsocketProtocol::OpenAudioChannel() {
         });
     });
 
-    websocket_->OnDisconnected([this]() {
+    websocket_->OnDisconnected([this, generation]() {
+        if (!channel_generation::Current(generation, channel_generation_.load())) {
+            ESP_LOGI(TAG, "Websocket disconnected: a replaced channel, ignored");
+            return;
+        }
         ESP_LOGI(TAG, "Websocket disconnected");
         if (on_audio_channel_closed_ != nullptr) {
             on_audio_channel_closed_();

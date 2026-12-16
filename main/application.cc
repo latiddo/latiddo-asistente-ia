@@ -14,6 +14,7 @@
 
 #if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
 #include "latiddo_answer.h"
+#include "latiddo_ota.h"
 #include "latiddo_power.h"
 #include "latiddo_server.h"
 #include "latiddo_textchat.h"
@@ -87,6 +88,10 @@ void Application::Initialize() {
     audio_service_.Initialize(codec);
     audio_service_.Start();
     ESP_LOGI(TAG, "After board/audio init");
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+    // 0.6.31: a new version (after an update) is kept 60 s after this, with or without Wi-Fi
+    latiddo_ota::OnStarted(codec != nullptr, display != nullptr);
+#endif
     SystemInfo::PrintHeapStats();
 
     AudioServiceCallbacks callbacks;
@@ -643,7 +648,9 @@ void Application::CheckNewVersion() {
 #endif
 
         // No new version, mark the current version as valid
-        ota_->MarkCurrentVersionValid();
+#if !(CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154)
+        ota_->MarkCurrentVersionValid();  // Latiddo: only latiddo_ota confirms it (0.6.31)
+#endif
         if (!ota_->HasActivationCode() && !ota_->HasActivationChallenge()) {
             // Exit the loop if done checking new version
             break;
@@ -1441,7 +1448,9 @@ void Application::LatiddoCheckLinger() {
 }
 
 void Application::LatiddoEndConversation(const char* why) {
-    if (!protocol_ || !protocol_->IsAudioChannelOpened()) {
+    // 0.6.31: a timed-out channel too (IsAudioChannelOpened says no): left open, its close came later,
+    // over the next channel (seen: a written message dropped, «La IA no ha dicho nada.»)
+    if (!LatiddoChannelExists()) {
         return;
     }
     ESP_LOGI(TAG, "Latiddo: conversation ended (%s)", why);
@@ -1454,7 +1463,7 @@ void Application::LatiddoEndConversation(const char* why) {
     SetDeviceState(kDeviceStateIdle);
 }
 
-bool Application::LatiddoSendText(const std::string& text) {
+bool Application::LatiddoSendText(const std::string& text, bool fresh) {
     if (!protocol_ || GetDeviceState() != kDeviceStateIdle) {
         return false;
     }
@@ -1463,13 +1472,18 @@ bool Application::LatiddoSendText(const std::string& text) {
     }
     // As a wake word (BeginWakeWordInvoke / ContinueWakeWordInvoke), without its audio: opening the
     // channel may block about a second, so after the state change has been shown
-    Schedule([this, text]() {
+    Schedule([this, text, fresh]() {
         if (GetDeviceState() != kDeviceStateConnecting) {
             latiddo_textchat::Over(latiddo_textchat_rules::End::kInterrupted);
             return;
         }
         Board::GetInstance().SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
-        if (!protocol_->IsAudioChannelOpened()) {
+        // 0.6.31: `fresh`: OpenAudioChannel replaces the open one; the old socket's close is ignored
+        // (channel_generation.h), so it does not put the device back to idle under this message
+        if (fresh && protocol_->IsAudioChannelOpened()) {
+            ESP_LOGI(TAG, "Latiddo: written message from the other channel: a new connection");
+        }
+        if (fresh || !protocol_->IsAudioChannelOpened()) {
             McpServer::GetInstance().ResetToolsListed();  // a new connection: wait for its listing
             if (!protocol_->OpenAudioChannel()) {
                 latiddo_textchat::Over(latiddo_textchat_rules::End::kNoServer);
@@ -1546,6 +1560,7 @@ void Application::LatiddoSendTextWhenReady() {
     const std::string text = std::move(latiddo_text_pending_);
     latiddo_text_pending_.clear();
     latiddo_text_since_us_ = 0;
+    latiddo_textchat::Sent();  // 0.6.31: a turn that ends before this one says «no he podido enviarlo»
     protocol_->SendDetectText(text);
     SetListeningMode(GetDefaultListeningMode());  // listening: the server's stt, tts... as by voice
 }
