@@ -84,6 +84,10 @@ jobs:
           ./draw_test
           g++ -std=c++20 -Wall -Wextra -I.. channel_test.cc -o channel_test
           ./channel_test
+          g++ -std=c++20 -Wall -Wextra -I.. replay_test.cc ../latiddo_textchat_rules.cc ../latiddo_end_mark.cc -o replay_test
+          ./replay_test
+          g++ -std=c++20 -Wall -Wextra -I.. wake_test.cc -o wake_test
+          ./wake_test
           g++ -std=c++20 -Wall -Wextra -I.. home_test.cc ../latiddo_home_rules.cc ../latiddo_websearch_rules.cc ../latiddo_json.cc -o home_test
           ./home_test
           g++ -std=c++20 -Wall -Wextra -I.. telegram_test.cc ../latiddo_telegram_rules.cc ../latiddo_shopping_rules.cc ../latiddo_websearch_rules.cc ../latiddo_json.cc -o telegram_test
@@ -132,6 +136,10 @@ jobs:
           mkdir -p out
           cp build/merged-binary.bin out/merged-binary.bin
           cp build/xiaozhi.bin out/xiaozhi.bin
+          # 0.6.32: the «Hey Gigi» assets (the same app; only srmodels.bin and index.json change)
+          python3 main/boards/latiddo-common/tools/make_wake_assets.py --base build/generated_assets.bin \
+            --sdkconfig sdkconfig --esp-sr-models managed_components/espressif__esp-sr/model \
+            --out out/assets-heygigi.bin
           {
             echo "board: ${{ matrix.board }}"
             echo "language: es-ES"
@@ -141,7 +149,8 @@ jobs:
             echo "xiaozhi.bin: app image only (ota_0); does not update the assets partition."
             echo "Addresses read from the partition table inside merged-binary.bin:"
             python3 main/boards/latiddo-common/tools/cut_firmware.py out/merged-binary.bin --xiaozhi out/xiaozhi.bin
-            (cd out && sha256sum merged-binary.bin xiaozhi.bin && ls -l merged-binary.bin xiaozhi.bin)
+            echo "assets-heygigi.bin: the assets with the «Hey Gigi» word (at the assets partition)."
+            (cd out && sha256sum merged-binary.bin xiaozhi.bin assets-heygigi.bin && ls -l merged-binary.bin xiaozhi.bin assets-heygigi.bin)
           } > out/INFO.txt
           cat out/INFO.txt
 

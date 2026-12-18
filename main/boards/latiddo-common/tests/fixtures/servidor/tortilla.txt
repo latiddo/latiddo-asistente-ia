@@ -1,0 +1,8 @@
+# servidor propio (xiaozhi-esp32-server), capturado el 16/12/2026 con tools/capturar_servidor.py
+canal|portal
+pregunta|"Cuéntame en tres frases cómo se hace una tortilla de patatas"
+stt|"Cuéntame en tres frases cómo se hace una tortilla de patatas"
+say|"Pela y corta las patatas en rodajas finas"
+say|"y fríelas a fuego medio con aceite hasta que estén tiernas. Bate tres o cuatro huevos con una pizca de sal, mezcla con las patatas escurridas y deja reposar un minuto. Cuaja la tortilla en la sartén por un lado, dale la vuelta con ayuda de un plato y termina de cocinarla un par de minutos más"
+stop
+espera|"Pela y corta las patatas en rodajas finas y fríelas a fuego medio con aceite hasta que estén tiernas. Bate tres o cuatro huevos con una pizca de sal, mezcla con las patatas escurridas y deja reposar un minuto. Cuaja la tortilla en la sartén por un lado, dale la vuelta con ayuda de un plato y termina de cocinarla un par de minutos más."

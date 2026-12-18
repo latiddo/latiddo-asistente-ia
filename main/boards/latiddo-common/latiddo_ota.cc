@@ -7,10 +7,12 @@
 #include <vector>
 
 #include <cJSON.h>
+#include <esp_app_desc.h>
 #include <esp_app_format.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_ota_ops.h>
+#include <esp_partition.h>
 #include <esp_system.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -20,6 +22,7 @@
 #include "application.h"
 #include "board.h"
 #include "display.h"
+#include "latiddo_app_desc.h"
 #include "latiddo_ota_rules.h"
 #include "latiddo_version.h"
 #include "settings.h"
@@ -33,7 +36,10 @@ namespace {
 namespace rules = latiddo_ota_rules;
 
 constexpr const char* kNvs = "latiddo_ota";   // "other": the version in the other slot; "try": the
-                                                // version just installed, until it starts
+                                                // version just installed, until it starts; 0.6.32:
+                                                // "other_sha": the ELF SHA-256 of the app "other" names
+                                                // (for an app before 0.6.32, with no description);
+                                                // "started": the new version reached OnStarted
 constexpr uint32_t kTaskStack = 8192;
 constexpr size_t kMaxJson = 16 * 1024;
 constexpr size_t kChunk = 4096;
@@ -49,6 +55,8 @@ size_t size = 0;
 int pct = 0;
 std::string rolled_back;                  // the version that did not start (it went back)
 std::string other;                        // the version in the other slot, as last known
+std::string other_sha;                    // 0.6.32: the ELF SHA-256 of that app (hex), or ""
+rules::BackWhy back_why = rules::BackWhy::kNone;  // 0.6.32: why it went back (rolled_back)
 esp_timer_handle_t confirm_timer = nullptr;
 
 const char* Name(State s) {
@@ -173,6 +181,21 @@ void CheckTask(void*) {
 }
 
 // ---------------------------------------------------------------- the update
+
+std::string Hex(const uint8_t* b, size_t n) {
+    static const char* kHex = "0123456789abcdef";
+    std::string out;
+    for (size_t i = 0; i < n; i++) {
+        out.push_back(kHex[b[i] >> 4]);
+        out.push_back(kHex[b[i] & 0xF]);
+    }
+    return out;
+}
+
+std::string OwnSha() {
+    return Hex(esp_app_get_description()->app_elf_sha256, sizeof(esp_app_get_description()->app_elf_sha256));
+}
+
 
 void UpdateTask(void*) {
     std::string app, want_sha, version;
@@ -316,7 +339,9 @@ void UpdateTask(void*) {
     {
         Settings s(kNvs, true);
         s.SetString("other", LATIDDO_VERSION);
+        s.SetString("other_sha", OwnSha());  // 0.6.32
         s.SetString("try", version);
+        s.SetString("started", "");
     }
     {
         std::lock_guard<std::mutex> lock(mu);
@@ -353,6 +378,55 @@ bool Busy() {
     return state == State::kChecking || state == State::kDownloading || state == State::kDone;
 }
 
+// 0.6.32: the app in the other slot: whether it can be started, Latiddo's description in it
+// (latiddo_app_desc.h; none before 0.6.32) and its ELF SHA-256
+struct OtherApp {
+    bool valid = false;
+    rules::AppDesc desc;
+    std::string sha;
+};
+OtherApp ReadOther() {
+    OtherApp o;
+    const esp_partition_t* p = nullptr;
+    if (!OtherValid(&p)) {
+        return o;
+    }
+    o.valid = true;
+    esp_app_desc_t d;
+    if (esp_ota_get_partition_description(p, &d) == ESP_OK) {
+        o.sha = Hex(d.app_elf_sha256, sizeof(d.app_elf_sha256));
+    }
+    unsigned char b[sizeof(latiddo_app_desc_t)];
+    if (esp_partition_read(p, LATIDDO_APP_DESC_OFFSET, b, sizeof(b)) == ESP_OK) {
+        o.desc = rules::ParseAppDesc(b, sizeof(b));
+    }
+    return o;
+}
+
+rules::Reset ResetKind(esp_reset_reason_t r) {
+    switch (r) {
+        case ESP_RST_POWERON: return rules::Reset::kPowerOn;
+        case ESP_RST_BROWNOUT:
+        case ESP_RST_PWR_GLITCH: return rules::Reset::kBrownout;
+        case ESP_RST_SW: return rules::Reset::kSoftware;
+        case ESP_RST_EXT:
+        case ESP_RST_USB:
+        case ESP_RST_JTAG: return rules::Reset::kExternal;
+        case ESP_RST_PANIC:
+        case ESP_RST_CPU_LOCKUP: return rules::Reset::kPanic;
+        case ESP_RST_INT_WDT:
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_WDT: return rules::Reset::kWatchdog;
+        default: return rules::Reset::kOther;
+    }
+}
+
+// «Volver a la X»: the version of the other slot, or "" (latiddo_ota_rules::PreviousVersion)
+std::string Previous(const OtherApp& o) {
+    return rules::PreviousVersion(o.valid, o.desc, o.sha, other, other_sha, LATIDDO_VERSION, BOARD_NAME,
+                                  rolled_back);
+}
+
 }  // namespace
 
 void Init() {
@@ -361,29 +435,42 @@ void Init() {
         return;
     }
     done = true;
-    std::string tried, other_version;
+    // 0.6.32: this app's own description (latiddo_app_desc.c; read here so the linker keeps it)
+    ESP_LOGI(TAG, "Latiddo %s, %s (own description %s)", latiddo_app_desc.version, latiddo_app_desc.board,
+             latiddo_app_desc.magic == LATIDDO_APP_DESC_MAGIC ? "ok" : "MISSING");
+    std::string tried, other_version, sha, started;
     {
         Settings s(kNvs, false);
         tried = s.GetString("try", "");
         other_version = s.GetString("other", "");
+        sha = s.GetString("other_sha", "");
+        started = s.GetString("started", "");
     }
     std::string back;
+    rules::BackWhy why = rules::BackWhy::kNone;
     if (!tried.empty()) {
+        // the other slot's app now: the previous one (updated) or the one that failed (gone back)
+        sha = ReadOther().sha;
         if (tried == LATIDDO_VERSION) {
             ESP_LOGI(TAG, "Updated to %s (the other slot: %s)", tried.c_str(), other_version.c_str());
         } else {
-            // the new one did not start: the bootloader went back to this one
-            ESP_LOGW(TAG, "%s did not start: back to %s", tried.c_str(), LATIDDO_VERSION);
+            // the new one did not stay: the bootloader went back to this one
+            why = rules::WhyBack(true, started == tried, ResetKind(esp_reset_reason()));
+            ESP_LOGW(TAG, "%s did not stay (%s): back to %s", tried.c_str(), rules::BackWhyId(why), LATIDDO_VERSION);
             back = tried;
             other_version = tried;
         }
         Settings w(kNvs, true);
         w.SetString("try", "");
+        w.SetString("started", "");
         w.SetString("other", other_version);
+        w.SetString("other_sha", sha);
     }
     std::lock_guard<std::mutex> lock(mu);
     rolled_back = back;
+    back_why = why;
     other = other_version;
+    other_sha = sha;
 }
 
 namespace {
@@ -419,6 +506,10 @@ void OnStarted(bool audio_started, bool display_started) {
     Init();  // what the last update left, with or without Wi-Fi
     if (!Pending() || confirm_timer != nullptr) {
         return;
+    }
+    {
+        Settings s(kNvs, true);  // 0.6.32: it came up (latiddo_ota_rules::WhyBack)
+        s.SetString("started", LATIDDO_VERSION);
     }
     ready_ms = rules::ReadyAt(audio_started, display_started, esp_timer_get_time() / 1000);
     if (ready_ms < 0) {
@@ -483,15 +574,16 @@ bool Update(std::string* why) {
 bool Back(std::string* why) {
     const esp_partition_t* p = nullptr;
     std::string to;
+    const OtherApp o = ReadOther();
     {
         std::lock_guard<std::mutex> lock(mu);
         if (Busy()) {
             *why = "Hay una actualización en marcha.";
             return false;
         }
-        to = other;
+        to = Previous(o);  // 0.6.32: the real version of the other slot
     }
-    if (to.empty() || to == rolled_back || !OtherValid(&p)) {
+    if (to.empty() || !OtherValid(&p)) {
         *why = "No hay otra versión guardada a la que volver.";
         return false;
     }
@@ -502,7 +594,9 @@ bool Back(std::string* why) {
     {
         Settings s(kNvs, true);
         s.SetString("other", LATIDDO_VERSION);
+        s.SetString("other_sha", OwnSha());  // 0.6.32
         s.SetString("try", "");
+        s.SetString("started", "");
     }
     {
         std::lock_guard<std::mutex> lock(mu);
@@ -526,7 +620,7 @@ std::string StatusJson() {
     esp_ota_img_states_t st;
     const bool pending = running != nullptr && esp_ota_get_state_partition(running, &st) == ESP_OK &&
                          st == ESP_OTA_IMG_PENDING_VERIFY;
-    const bool other_ok = OtherValid(nullptr);
+    const OtherApp o = ReadOther();
     cJSON* root = cJSON_CreateObject();
     std::lock_guard<std::mutex> lock(mu);
     cJSON_AddStringToObject(root, "state", Name(state));
@@ -549,10 +643,18 @@ std::string StatusJson() {
     } else {
         cJSON_AddStringToObject(root, "rolled_back", rolled_back.c_str());
     }
-    if (other.empty() || other == rolled_back || !other_ok) {
+    // 0.6.32: why it went back ("off", "restart", "failed", "not_started"; null when it did not)
+    if (back_why == rules::BackWhy::kNone) {
+        cJSON_AddNullToObject(root, "back_why");
+    } else {
+        cJSON_AddStringToObject(root, "back_why", rules::BackWhyId(back_why));
+    }
+    // 0.6.32: the real version of the other slot (its description, or the NVS name with its hash)
+    const std::string previous = Previous(o);
+    if (previous.empty()) {
         cJSON_AddNullToObject(root, "previous");
     } else {
-        cJSON_AddStringToObject(root, "previous", other.c_str());
+        cJSON_AddStringToObject(root, "previous", previous.c_str());
     }
     char* out = cJSON_PrintUnformatted(root);
     std::string json = out != nullptr ? out : "{}";

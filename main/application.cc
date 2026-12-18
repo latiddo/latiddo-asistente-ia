@@ -1463,7 +1463,7 @@ void Application::LatiddoEndConversation(const char* why) {
     SetDeviceState(kDeviceStateIdle);
 }
 
-bool Application::LatiddoSendText(const std::string& text, bool fresh) {
+bool Application::LatiddoSendText(const std::string& text, bool fresh, const std::string& source) {
     if (!protocol_ || GetDeviceState() != kDeviceStateIdle) {
         return false;
     }
@@ -1472,7 +1472,7 @@ bool Application::LatiddoSendText(const std::string& text, bool fresh) {
     }
     // As a wake word (BeginWakeWordInvoke / ContinueWakeWordInvoke), without its audio: opening the
     // channel may block about a second, so after the state change has been shown
-    Schedule([this, text, fresh]() {
+    Schedule([this, text, fresh, source]() {
         if (GetDeviceState() != kDeviceStateConnecting) {
             latiddo_textchat::Over(latiddo_textchat_rules::End::kInterrupted);
             return;
@@ -1495,6 +1495,7 @@ bool Application::LatiddoSendText(const std::string& text, bool fresh) {
         // only once it has their last page, and on a new connection the text would get there first
         // (seen: the AI answered with no tools, «no lo sé»)
         latiddo_text_pending_ = text;
+        latiddo_text_source_ = source;
         latiddo_text_since_us_ = esp_timer_get_time();
         LatiddoSendTextWhenReady();
     });
@@ -1558,10 +1559,12 @@ void Application::LatiddoSendTextWhenReady() {
                  static_cast<long long>(waited_ms));
     }
     const std::string text = std::move(latiddo_text_pending_);
+    const std::string source = std::move(latiddo_text_source_);
     latiddo_text_pending_.clear();
+    latiddo_text_source_.clear();
     latiddo_text_since_us_ = 0;
     latiddo_textchat::Sent();  // 0.6.31: a turn that ends before this one says «no he podido enviarlo»
-    protocol_->SendDetectText(text);
+    protocol_->SendDetectText(text, source);
     SetListeningMode(GetDefaultListeningMode());  // listening: the server's stt, tts... as by voice
 }
 #endif

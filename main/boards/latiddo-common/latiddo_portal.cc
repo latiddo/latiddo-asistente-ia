@@ -39,6 +39,7 @@
 #include "latiddo_focus.h"
 #include "latiddo_habits.h"
 #include "latiddo_ota.h"
+#include "latiddo_wake_rules.h"
 #include "latiddo_info_data.h"
 #include "latiddo_infos.h"
 #include "latiddo_portal_page.h"
@@ -409,6 +410,12 @@ esp_err_t ReportGetHandler(httpd_req_t* req) {
 
 void AddClaude(cJSON* root);
 
+// 0.6.32: «Latido» or «Hey Gigi», as the detector names it; «Latido» before the audio starts
+std::string WakeWordName() {
+    const std::string w = latiddo_wake::PortalName(Application::GetInstance().GetAudioService().GetWakeWords());
+    return w.empty() ? std::string("Latido") : w;
+}
+
 esp_err_t StatusHandler(httpd_req_t* req) {
     if (!Check(req, false)) {
         return ESP_OK;
@@ -457,6 +464,8 @@ esp_err_t StatusHandler(httpd_req_t* req) {
     cJSON_AddStringToObject(settings, "rest", latiddo_face_rules::RestId(latiddo_face::GetRest()));  // 0.6.14
     cJSON_AddStringToObject(settings, "face", latiddo_face::Chosen().c_str());
     // Ajustes → Pantalla y voz: «Latido» sensitivity (1 Baja .. steps Alta) and brightness
+    // 0.6.32: the word the assets carry («Latido» or «Hey Gigi»), for every text that names it
+    cJSON_AddStringToObject(settings, "wake_word", WakeWordName().c_str());
     cJSON_AddNumberToObject(settings, "wake_sensitivity", latiddo_tuning::Sensitivity());
     cJSON_AddNumberToObject(settings, "wake_steps", latiddo_tuning::kSteps);
     cJSON_AddNumberToObject(settings, "wake_factory", latiddo_tuning::kFactory);
@@ -1035,8 +1044,9 @@ esp_err_t SettingsPostHandler(httpd_req_t* req) {
         return SendError(req, "400 Bad Request", "Falta «listen_on_battery» (true o false) o «claude»");
     }
     latiddo_power::SetListenOnBattery(on);
-    return SendJson(req, Result(true, on ? "Con batería escuchará «Latido»."
-                                         : "Con batería no escuchará «Latido»: háblale con el botón."));
+    const std::string w = "«" + WakeWordName() + "»";
+    return SendJson(req, Result(true, on ? "Con batería escuchará " + w + "."
+                                         : "Con batería no escuchará " + w + ": háblale con el botón."));
 }
 
 // ---------------------------------------------------------------- habits and flight mode

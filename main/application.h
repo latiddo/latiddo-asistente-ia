@@ -147,7 +147,7 @@ public:
     // microphone sends nothing until the turn is over. False when not idle. Application task only.
     // `fresh` (0.6.31): a new connection even if one is open (a message from the other channel: the
     // server forgets the conversation)
-    bool LatiddoSendText(const std::string& text, bool fresh = false);
+    bool LatiddoSendText(const std::string& text, bool fresh = false, const std::string& source = "");
     // Latiddo (0.6.29): the audio channel is open (a written conversation kept open after its answer)
     bool LatiddoChannelOpen() const { return protocol_ && protocol_->IsAudioChannelOpened(); }
     // 0.6.31: a channel exists, even timed out (it can still be closed)
@@ -217,6 +217,7 @@ private:
     // 0.6.28: a written message waiting for the last page of tools (McpServer::ToolsListedUs) before
     // its listen/detect goes; checked every kLatiddoTextPollMs (application task)
     std::string latiddo_text_pending_;
+    std::string latiddo_text_source_;  // 0.6.32: its "source" ("telegram" or "")
     int64_t latiddo_text_since_us_ = 0;  // 0: none waiting
     esp_timer_handle_t latiddo_text_timer_ = nullptr;
     void LatiddoSendTextWhenReady();

@@ -1,6 +1,7 @@
 #include "latiddo_textchat_rules.h"
 
 #include <algorithm>
+#include <cctype>
 
 #include "latiddo_end_mark.h"
 
@@ -113,6 +114,10 @@ bool Speaks(Channel c, bool muted, bool travel) {
     return c == Channel::kPortal && !muted && !travel;
 }
 
+const char* Source(Channel c, bool own_server) {
+    return c == Channel::kTelegram && own_server ? "telegram" : "";
+}
+
 void Heard(Turn* t, const std::string& stt) {
     const std::string s = Clean(stt);
     if (s.empty() || s[0] != '%') return;  // the user's text echoed
@@ -192,12 +197,26 @@ End Settle(End how, bool sent) {
     return how == End::kDone && !sent ? End::kNotSent : how;
 }
 
+std::string FinalStop(const std::string& text) {
+    if (text.empty()) return text;
+    const unsigned char last = static_cast<unsigned char>(text.back());
+    bool word = isalnum(last) != 0;
+    if (!word && text.size() >= 2 && (last & 0xC0) == 0x80) {
+        // a two-byte letter at the end: Latin-1 (á, é, ñ, ü… not × ÷) or Latin Extended-A
+        const unsigned char lead = static_cast<unsigned char>(text[text.size() - 2]);
+        word = (lead == 0xC3 && last != 0x97 && last != 0xB7) || lead == 0xC4 || lead == 0xC5;
+    }
+    return word ? text + "." : text;
+}
+
 std::string Answer(const Turn& t, End how) {
     std::string text;
     for (const auto& s : t.sentences) {
         if (!text.empty()) text += ' ';
         text += s;
     }
+    // 0.6.32: the server sends the last sentence without its stop («…0,75 frente a 0,67»)
+    if (how == End::kDone) text = FinalStop(text);
     std::vector<std::string> labels;
     for (const auto& name : t.tools) {
         if (std::find(t.not_done.begin(), t.not_done.end(), ToolKey(name)) != t.not_done.end()) {

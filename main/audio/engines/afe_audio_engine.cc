@@ -12,8 +12,33 @@
 
 #include "audio_service.h"
 #include "wake_words/custom_wake_word.h"
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+#include "latiddo_wake_rules.h"
+#endif
 
 #define TAG "AfeAudioEngine"
+
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+namespace {
+std::atomic<float> latiddo_wn_threshold{0.0f};
+std::atomic<bool> latiddo_wn_dirty{false};
+std::atomic<int> latiddo_detector{0};
+std::atomic<AfeAudioEngine*> latiddo_live{nullptr};
+}  // namespace
+
+void AfeAudioEngine::SetWakeNetThresholdOverride(float threshold) {
+    latiddo_wn_threshold = threshold;
+    latiddo_wn_dirty = true;
+    AfeAudioEngine* live = latiddo_live.load();
+    if (live != nullptr) {
+        live->afe_control_dirty_ = true;   // ProcessingTask applies it (ApplyAfeControls)
+    }
+}
+
+int AfeAudioEngine::LatiddoDetector() {
+    return latiddo_detector.load();
+}
+#endif
 
 #if CONFIG_USE_AUDIO_PROCESSOR
 static constexpr bool kUseAfeForVoiceProcessing = true;
@@ -24,6 +49,11 @@ static constexpr bool kUseAfeForVoiceProcessing = false;
 AfeAudioEngine::AfeAudioEngine() { event_group_ = xEventGroupCreate(); }
 
 AfeAudioEngine::~AfeAudioEngine() {
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+    if (latiddo_live.load() == this) {
+        latiddo_live = nullptr;
+    }
+#endif
     custom_wake_word_.reset();
     if (afe_data_ != nullptr) {
         afe_iface_->destroy(afe_data_);
@@ -82,6 +112,9 @@ bool AfeAudioEngine::Initialize(AudioCodec* codec, int frame_duration_ms,
 
     if (multinet_model_name != nullptr) {
         wake_detector_ = WakeDetector::kMultiNet;
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+        latiddo_detector = 1;
+#endif
         custom_wake_word_ = std::make_unique<CustomWakeWord>();
         custom_wake_word_->OnWakeWordDetected([this](const std::string& wake_word) {
             last_detected_wake_word_ = wake_word;
@@ -99,6 +132,9 @@ bool AfeAudioEngine::Initialize(AudioCodec* codec, int frame_duration_ms,
         }
     } else if (wakenet_model_name != nullptr) {
         wake_detector_ = WakeDetector::kWakeNet;
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+        latiddo_detector = 2;
+#endif
 #if CONFIG_SEND_WAKE_WORD_DATA
         if (!wake_word_audio_cache_.Initialize(16000 * 2)) {
             ESP_LOGW(TAG, "Wake-word audio upload disabled: PSRAM cache allocation failed");
@@ -172,7 +208,13 @@ bool AfeAudioEngine::Initialize(AudioCodec* codec, int frame_duration_ms,
                 const auto end = remaining.find(';');
                 const auto word = remaining.substr(0, end);
                 if (!word.empty()) {
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+                    // Latiddo (0.6.32): «Hey Gigi», not ESP-SR's «Heygigi», on the screen, in the
+                    // portal and in what the server gets when it wakes
+                    wake_words_.emplace_back(latiddo_wake::DisplayName(word));
+#else
                     wake_words_.emplace_back(word);
+#endif
                 }
                 if (end == std::string_view::npos) {
                     break;
@@ -208,6 +250,13 @@ bool AfeAudioEngine::Initialize(AudioCodec* codec, int frame_duration_ms,
         afe_iface_->disable_aec(afe_data_);
     }
     afe_iface_->print_pipeline(afe_data_);
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+    if (wake_detector_ == WakeDetector::kWakeNet) {
+        latiddo_wn_dirty = true;   // the saved sensitivity, before the task starts
+        LatiddoApplyWakeNetThreshold();
+    }
+    latiddo_live = this;
+#endif
 
     if (processing_task_stack_ == nullptr) {
         processing_task_stack_ = static_cast<StackType_t*>(
@@ -382,8 +431,28 @@ void AfeAudioEngine::UpdateAecState() {
     afe_control_dirty_ = true;
 }
 
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+void AfeAudioEngine::LatiddoApplyWakeNetThreshold() {
+    if (wake_detector_ != WakeDetector::kWakeNet || !latiddo_wn_dirty.exchange(false)) {
+        return;
+    }
+    // one WakeNet model on Latiddo («Hey Gigi»): the first one
+    const float t = latiddo_wn_threshold.load();
+    if (t > 0) {
+        const int r = afe_iface_->set_wakenet_threshold(afe_data_, 1, t);
+        ESP_LOGI(TAG, "Latiddo: WakeNet threshold %.3f (%s)", t, r == 1 ? "set" : "refused");
+    } else {
+        const int r = afe_iface_->reset_wakenet_threshold(afe_data_, 1);
+        ESP_LOGI(TAG, "Latiddo: WakeNet threshold of the model (%s)", r == 1 ? "set" : "refused");
+    }
+}
+#endif
+
 void AfeAudioEngine::ApplyAfeControls() {
     EventBits_t bits = xEventGroupGetBits(event_group_);
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+    LatiddoApplyWakeNetThreshold();
+#endif
     if (wake_detector_ == WakeDetector::kWakeNet) {
         if (bits & kWakeWordEnabled) {
             afe_iface_->enable_wakenet(afe_data_);

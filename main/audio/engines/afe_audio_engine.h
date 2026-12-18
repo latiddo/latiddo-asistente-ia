@@ -47,6 +47,14 @@ public:
     bool GetWakeWordOpus(std::vector<uint8_t>& opus) override;
     const std::string& GetLastDetectedWakeWord() const override { return last_detected_wake_word_; }
 
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+    // Latiddo (0.6.32): the WakeNet threshold of Ajustes → «Sensibilidad» (0 = the model's own),
+    // kept for the next AFE and applied to the running one by its ProcessingTask
+    static void SetWakeNetThresholdOverride(float threshold);
+    // Latiddo (0.6.32): the detector the assets gave: 0 none, 1 MultiNet («Latido»), 2 WakeNet
+    static int LatiddoDetector();
+#endif
+
 private:
     enum class WakeDetector {
         kNone,
@@ -105,6 +113,9 @@ private:
     void UpdateActiveState();
     void UpdateAecState();
     void ApplyAfeControls();
+#if CONFIG_BOARD_TYPE_LATIDDO_PROTO || CONFIG_BOARD_TYPE_LATIDDO_WAVESHARE_154
+    void LatiddoApplyWakeNetThreshold();
+#endif
     void ApplyPendingReset();
     void OutputRawAudio(const std::vector<int16_t>& data);
     void HandleWakeWordResult(const afe_fetch_result_t* result);

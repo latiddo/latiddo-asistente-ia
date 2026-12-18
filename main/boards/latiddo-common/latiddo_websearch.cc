@@ -423,9 +423,9 @@ std::string SettingsJson() {
     for (Provider p : {Provider::kXiaozhi, Provider::kTavily, Provider::kExa, Provider::kSearxng}) {
         cJSON* o = cJSON_CreateObject();
         cJSON_AddStringToObject(o, "id", rules::ProviderId(p));
-        // 0.6.20: with the user's own server the first one is «Tu servidor» (it searches, if it can)
-        cJSON_AddStringToObject(o, "name", p == Provider::kXiaozhi && latiddo_server::Custom() ? "Tu servidor"
-                                                                                                : rules::ProviderName(p));
+        // 0.6.32: the first one is «El servidor de la IA» (xiaozhi.me or the user's own: it searches,
+        // if it can); until 0.6.31 «xiaozhi.me» or «Tu servidor»
+        cJSON_AddStringToObject(o, "name", p == Provider::kXiaozhi ? "El servidor de la IA" : rules::ProviderName(p));
         const std::string& key = p == Provider::kTavily ? key_tavily : key_exa;
         cJSON_AddStringToObject(o, "key", rules::NeedsKey(p) ? rules::MaskKey(key).c_str() : "");
         cJSON_AddItemToArray(list, o);

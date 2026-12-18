@@ -181,7 +181,7 @@ uint32_t Start(Channel ch, const std::string& text, std::string* refusal,
              static_cast<unsigned>(rules::Chars(cleaned)), ChannelName(ch), speak ? "aloud" : "silent",
              again ? "same conversation" : "new conversation");
     latiddo_activity::Notify("text chat");
-    if (!app.LatiddoSendText(cleaned, other)) {
+    if (!app.LatiddoSendText(cleaned, other, rules::Source(ch, s.custom))) {
         busy = false;
         silent = false;
         telegram_turn = false;

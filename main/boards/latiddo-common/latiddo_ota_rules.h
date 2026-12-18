@@ -2,6 +2,7 @@
 #define LATIDDO_OTA_RULES_H
 
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -97,6 +98,90 @@ inline Keep KeepNewApp(bool pending, int64_t ready_ms, int64_t now_ms, int64_t c
     if (!pending) return Keep::kNothing;
     if (ready_ms < 0 || now_ms < ready_ms) return Keep::kWait;
     return now_ms - ready_ms >= confirm_ms ? Keep::kNow : Keep::kWait;
+}
+
+// ---------------------------------------------------------------- 0.6.32: «Volver a la X»
+// Latiddo's description of an app (latiddo_app_desc.h), read from the bytes at its offset 288: the
+// mark «LTDD», the layout, the version and the board, both NUL-terminated and printable. Anything
+// else (an app before 0.6.32, another firmware, an erased slot): not marked.
+struct AppDesc {
+    bool marked = false;
+    std::string version, board;
+};
+inline AppDesc ParseAppDesc(const unsigned char* b, size_t n) {
+    AppDesc d;
+    if (b == nullptr || n < 72) return d;
+    auto u32 = [b](size_t i) {
+        return static_cast<uint32_t>(b[i]) | static_cast<uint32_t>(b[i + 1]) << 8 |
+               static_cast<uint32_t>(b[i + 2]) << 16 | static_cast<uint32_t>(b[i + 3]) << 24;
+    };
+    if (u32(0) != 0x4444544Cu || u32(4) != 1u) return d;
+    auto text = [b](size_t at, size_t size, std::string* out) {
+        for (size_t i = 0; i < size; i++) {
+            const unsigned char c = b[at + i];
+            if (c == 0) return i > 0;
+            if (c < 0x20 || c > 0x7e) return false;
+            out->push_back(static_cast<char>(c));
+        }
+        return false;  // no NUL
+    };
+    std::string v, bd;
+    if (!text(8, 24, &v) || !text(32, 40, &bd)) return d;
+    d.marked = true;
+    d.version = v;
+    d.board = bd;
+    return d;
+}
+
+// The version «Volver a la X» names, or "" (no button). The other slot must hold an app that can be
+// started (other_valid). Marked (0.6.32 or later): its own version, if it is this board and not
+// this same version nor the one that just failed. Not marked (0.6.31 or older): the name kept in
+// the NVS ("other") only when it was written for that very app: the ELF SHA-256 kept with it
+// ("other_sha", from 0.6.32) equals the other slot's. Otherwise (written by esptool or the web
+// installer, or a name from before 0.6.32): unknown, no button (until 0.6.31 it showed an old name).
+inline std::string PreviousVersion(bool other_valid, const AppDesc& other, const std::string& other_sha,
+                                   const std::string& nvs_other, const std::string& nvs_sha,
+                                   const std::string& own_version, const std::string& own_board,
+                                   const std::string& rolled_back) {
+    if (!other_valid) return "";
+    std::string v;
+    if (other.marked) {
+        if (other.board != own_board) return "";
+        v = other.version;
+    } else {
+        if (nvs_sha.size() != 64 || nvs_sha != other_sha) return "";
+        v = nvs_other;
+    }
+    if (v.empty() || v == own_version || v == rolled_back) return "";
+    return v;
+}
+
+// 0.6.32: why it went back to the previous app (the update did not stay). reset: why this start
+// happened; started: the new app reached latiddo_ota::OnStarted before it went back. Switched off
+// (power-on: unplugged, the battery button, a power cut; started or not: an app that fails does not
+// cut the power) or restarted (esp_restart, the reset pin, the USB) within the minute before it is
+// kept: the version may be good, it can be installed again. Failed (a crash, a watchdog after it
+// came up): it did not work here. Not started: any other way, it never came up.
+enum class Reset { kPowerOn, kBrownout, kSoftware, kExternal, kPanic, kWatchdog, kOther };
+enum class BackWhy { kNone, kNotStarted, kSwitchedOff, kRestarted, kFailed };
+inline BackWhy WhyBack(bool rolled_back, bool started, Reset reset) {
+    if (!rolled_back) return BackWhy::kNone;
+    if (reset == Reset::kPowerOn || reset == Reset::kBrownout) return BackWhy::kSwitchedOff;
+    if (!started) return BackWhy::kNotStarted;
+    switch (reset) {
+        case Reset::kPanic:
+        case Reset::kWatchdog: return BackWhy::kFailed;
+        default: return BackWhy::kRestarted;
+    }
+}
+inline const char* BackWhyId(BackWhy w) {  // /api/ota "back_why"
+    switch (w) {
+        case BackWhy::kNotStarted: return "not_started";
+        case BackWhy::kSwitchedOff: return "off";
+        case BackWhy::kRestarted: return "restart";
+        case BackWhy::kFailed: return "failed";
+        default: return "";
+    }
 }
 
 }  // namespace latiddo_ota_rules

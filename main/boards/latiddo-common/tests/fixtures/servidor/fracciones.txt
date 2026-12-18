@@ -1,0 +1,7 @@
+# servidor propio (xiaozhi-esp32-server), capturado el 16/12/2026 con tools/capturar_servidor.py
+canal|portal
+pregunta|"¿Qué fracción es mayor, 3/4 o 2/3?"
+stt|"¿Qué fracción es mayor, 3/4 o 2/3?"
+say|"3/4 es mayor que 2/3. Lo ves al pasar ambas a decimales: 0,75 frente a 0,67"
+stop
+espera|"3/4 es mayor que 2/3. Lo ves al pasar ambas a decimales: 0,75 frente a 0,67."

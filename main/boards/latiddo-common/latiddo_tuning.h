@@ -1,12 +1,12 @@
 #ifndef LATIDDO_TUNING_H
 #define LATIDDO_TUNING_H
 
-// Ajustes → Pantalla y voz: how readily «Latido» is heard, and the screen's brightness.
-// - Sensitivity: kSteps steps from Baja (1) to Alta (kSteps). Each is a detection threshold of the
-//   wake word model (MultiNet, CustomWakeWord): lower = heard sooner, but more wake-ups by mistake.
-//   The factory step is kFactory = 0.07, the threshold the assets have had so far
-//   (CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=7 in both boards' config.json). NVS "latiddo_tune"/"wake";
-//   applied before the model starts (Init, from the board constructor) and at once when changed.
+// Ajustes → Pantalla y voz: how readily the wake word is heard, and the screen's brightness.
+// - Sensitivity: kSteps steps from Baja (1) to Alta (kSteps), on the scale of the detector the assets
+//   carry (latiddo_wake_rules.h, 0.6.32): «Latido» (MultiNet, CustomWakeWord; factory 0.07,
+//   CONFIG_CUSTOM_WAKE_WORD_THRESHOLD=7) or «Hey Gigi» (WakeNet, AfeAudioEngine; factory = the
+//   model's own). Each its own step: NVS "latiddo_tune"/"wake" and "wake_wn". Both are read before
+//   the models start (Init, from the board constructor); a change applies at once to the one in use.
 // - Brightness: upstream's backlight setting (NVS "display"/"brightness", 75 % when never set),
 //   10-100 %, applied at once; the battery power save dims from it and comes back to it. On the
 //   DIY (0.6.11) the portal offers three levels, kBrightHigh / kBrightMid / kBrightLow, done by
@@ -28,7 +28,8 @@ constexpr int kBrightHigh = 100;        // DIY levels (0.6.11): no black layer
 constexpr int kBrightMid = 50;          // a 50 % black layer
 constexpr int kBrightLow = 10;          // a 90 % black layer
 
-float Threshold(int step);   // 1 .. kSteps
+float Threshold(int step);   // 1 .. kSteps, on the scale of the detector in use
+const char* WakeWordLog();    // «Latido» / «Hey Gigi» / "wake word" (before the audio starts)
 
 void Init();                  // from the board constructor
 int Sensitivity();            // any task

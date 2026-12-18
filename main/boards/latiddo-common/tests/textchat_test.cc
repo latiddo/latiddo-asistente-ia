@@ -81,6 +81,10 @@ int main() {
     Same("RefusalText: empty says nothing", RefusalText(Refusal::kEmpty), "");
 
     // ---- the voice
+    Check("Source: Telegram, own server -> telegram", std::string(Source(Channel::kTelegram, true)) == "telegram");
+    Check("Source: Telegram, xiaozhi.me -> none", std::string(Source(Channel::kTelegram, false)).empty());
+    Check("Source: portal, own server -> none", std::string(Source(Channel::kPortal, true)).empty());
+    Check("Source: portal, xiaozhi.me -> none", std::string(Source(Channel::kPortal, false)).empty());
     Check("Speaks: portal, normal -> aloud", Speaks(Channel::kPortal, false, false));
     Check("Speaks: portal in silence mode -> no", !Speaks(Channel::kPortal, true, false));
     Check("Speaks: portal in travel mode -> no", !Speaks(Channel::kPortal, false, true));
@@ -174,15 +178,15 @@ int main() {
         Turn e1;
         Said(&e1, "Mira, en");
         Said(&e1, " un triángulo rectángulo");
-        Same("Edges: «en» + « un triángulo»", Answer(e1, End::kDone), "Mira, en un triángulo rectángulo");
+        Same("Edges: «en» + « un triángulo»", Answer(e1, End::kDone), "Mira, en un triángulo rectángulo.");
         Turn e2;
         Said(&e2, "Mira, en ");
         Said(&e2, "un triángulo rectángulo");
-        Same("Edges: «en » + «un triángulo»", Answer(e2, End::kDone), "Mira, en un triángulo rectángulo");
+        Same("Edges: «en » + «un triángulo»", Answer(e2, End::kDone), "Mira, en un triángulo rectángulo.");
         Turn e3;
         Said(&e3, "Mira, en");
         Said(&e3, "un triángulo rectángulo");
-        Same("Edges: no space on either side: one between", Answer(e3, End::kDone), "Mira, en un triángulo rectángulo");
+        Same("Edges: no space on either side: one between", Answer(e3, End::kDone), "Mira, en un triángulo rectángulo.");
         Turn e4;
         Said(&e4, "  Mira, en un triángulo rectángulo, o sea con un ángulo de noventa grados,  ");
         Said(&e4, "  el lado más largo se llama hipotenusa.  ");
@@ -197,7 +201,36 @@ int main() {
              "cuadrado de la hipotenusa.");
         Same("Edges: glued words from the server stay as they came (nothing to split)",
              Answer([] { Turn g; Said(&g, "Mira, enun triángulo rectángulo"); return g; }(), End::kDone),
-             "Mira, enun triángulo rectángulo");
+             "Mira, enun triángulo rectángulo.");
+    }
+    // 0.6.32: the stop the server leaves out at the end
+    Same("FinalStop: a number", FinalStop("frente a 0,67"), "frente a 0,67.");
+    Same("FinalStop: a word", FinalStop("15 por 4 son 60"), "15 por 4 son 60.");
+    Same("FinalStop: an accented letter", FinalStop("ya lo terminó"), "ya lo terminó.");
+    Same("FinalStop: ñ", FinalStop("es de España"), "es de España.");
+    Same("FinalStop: already a stop", FinalStop("Hecho."), "Hecho.");
+    Same("FinalStop: a question", FinalStop("¿Algo más?"), "¿Algo más?");
+    Same("FinalStop: an exclamation", FinalStop("¡Hola!"), "¡Hola!");
+    Same("FinalStop: an ellipsis", FinalStop("y luego…"), "y luego…");
+    Same("FinalStop: a closing quote", FinalStop("dijo «hola»"), "dijo «hola»");
+    Same("FinalStop: a parenthesis", FinalStop("(90 grados)"), "(90 grados)");
+    Same("FinalStop: an emoji", FinalStop("listo 🙂"), "listo 🙂");
+    Same("FinalStop: a colon", FinalStop("los pasos:"), "los pasos:");
+    Same("FinalStop: × is not a letter", FinalStop("3 ×"), "3 ×");
+    Same("FinalStop: empty", FinalStop(""), "");
+    {
+        Turn c;
+        Said(&c, "Un ángulo recto mide 90 grados");
+        Same("Answer: done, the stop added", Answer(c, End::kDone), "Un ángulo recto mide 90 grados.");
+        Same("Answer: cut, no stop before (…)", Answer(c, End::kTimeout), "Un ángulo recto mide 90 grados (…)");
+    }
+    for (const char* end : {"¿Quieres que te lo dibuje?", "¡Qué buena pregunta!", "y así sucesivamente…",
+                            "¿Seguro?»", "¡Listo!)"}) {
+        Turn t;
+        Said(&t, "Te lo cuento.");
+        Said(&t, end);
+        Same((std::string("Answer: nothing after «") + end + "»").c_str(), Answer(t, End::kDone),
+             std::string("Te lo cuento. ") + end);
     }
 
     // ---- 0.6.29: the end mark, the window, the separators, who answers

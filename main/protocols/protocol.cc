@@ -91,12 +91,15 @@ void Protocol::SendWakeWordDetected(const std::string& wake_word) {
     SendText(json);
 }
 
-void Protocol::SendDetectText(const std::string& text) {
+void Protocol::SendDetectText(const std::string& text, const std::string& source) {
     cJSON* root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "session_id", session_id_.c_str());
     cJSON_AddStringToObject(root, "type", "listen");
     cJSON_AddStringToObject(root, "state", "detect");
     cJSON_AddStringToObject(root, "text", text.c_str());  // quotes, backslashes... escaped
+    if (!source.empty()) {
+        cJSON_AddStringToObject(root, "source", source.c_str());  // 0.6.32
+    }
     char* json = cJSON_PrintUnformatted(root);
     if (json != nullptr) {
         SendText(json);

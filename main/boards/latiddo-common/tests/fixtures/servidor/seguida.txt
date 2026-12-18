@@ -1,0 +1,12 @@
+# servidor propio (xiaozhi-esp32-server), capturado el 16/12/2026 con tools/capturar_servidor.py
+canal|portal
+pregunta|"¿Cuánto es 15 por 4?"
+stt|"¿Cuánto es 15 por 4?"
+say|"15 por 4 son 60"
+stop
+espera|"15 por 4 son 60."
+pregunta|"¿Y por 5?"
+stt|"¿Y por 5?"
+say|"15 por 5 son 75"
+stop
+espera|"15 por 5 son 75."

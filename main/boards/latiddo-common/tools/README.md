@@ -8,6 +8,11 @@ resultados (GIF, `.ogg`, `.c`) ya están en el repositorio.
 - `cut_firmware.py`: corta la app y los recursos de un `merged-binary.bin`. Lee la tabla de
   particiones en 0x8000. Lo usa también la CI.
   `python cut_firmware.py merged-binary.bin --xiaozhi xiaozhi.bin --app app.bin --assets assets.bin`
+- `make_wake_assets.py` (0.6.32): los recursos con la palabra «Hey Gigi», hechos a partir de los
+  de la compilación («Latido»). La misma app vale para los dos: solo cambian `srmodels.bin` (el
+  modelo WakeNet `wn9l_heygigi_tts3` en vez de MultiNet) e `index.json` (sin `multinet_model`). Lo
+  usan `build_local.ps1` y la CI (`assets-heygigi.bin`), y `make_robot_release.py` lo publica.
+  `python make_wake_assets.py --base build/generated_assets.bin --sdkconfig sdkconfig --esp-sr-models managed_components/espressif__esp-sr/model --out assets-heygigi.bin`
 
 ## Portal web
 

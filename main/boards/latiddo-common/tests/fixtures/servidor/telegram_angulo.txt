@@ -1,0 +1,7 @@
+# servidor propio (xiaozhi-esp32-server), capturado el 16/12/2026 con tools/capturar_servidor.py; canal Telegram
+canal|telegram
+pregunta|"Explícame qué es un ángulo recto"
+stt|"Explícame qué es un ángulo recto"
+say|"Un ángulo recto mide exactamente 90 grados. Es el que forman dos líneas que se cruzan como las esquinas de una hoja de papel o de una mesa cuadrada"
+stop
+espera|"Un ángulo recto mide exactamente 90 grados. Es el que forman dos líneas que se cruzan como las esquinas de una hoja de papel o de una mesa cuadrada."

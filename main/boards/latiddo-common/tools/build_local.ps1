@@ -12,8 +12,9 @@
        again (gen_portal.py -> latiddo_portal_page.h; a warning if the committed one was old), then
        `python scripts/build.py <board> --language es-ES --wake-word custom`;
     3. the same sdkconfig checks, and OutDir\<board>\ with what the CI artifact has: merged-binary.bin,
-       xiaozhi.bin, INFO.txt (cut_firmware.py, SHA-256) and licenses\ (collect_licenses.py), plus
-       app_0x20000.bin (the whole ota_0, to flash the app alone).
+       xiaozhi.bin, INFO.txt (cut_firmware.py, SHA-256), assets-heygigi.bin (0.6.32,
+       make_wake_assets.py: the assets with the «Hey Gigi» word) and licenses\ (collect_licenses.py),
+       plus app_0x20000.bin (the whole ota_0, to flash the app alone).
   The binaries carry their build date and time, so their SHA-256 differs from any other build
   (also between two CI runs): against the CI's, the app differs only in that time and the hashes
   that follow from it (about 70 bytes, same size), and the assets are byte for byte the same.
@@ -33,6 +34,16 @@
   pwsh main\boards\latiddo-common\tools\build_local.ps1                    # both boards, HEAD
   pwsh main\boards\latiddo-common\tools\build_local.ps1 -Board waveshare   # one board
   pwsh main\boards\latiddo-common\tools\build_local.ps1 -Ref 1af8aad -NoTests
+  pwsh main\boards\latiddo-common\tools\build_local.ps1 -Board diy -Fast  # a quick one, only to test
+
+.PARAMETER Fast
+  0.6.32: a quick build only to test on a board (about 1-2 min a board instead of 4-25). No PC tests,
+  no reconfigure (only `idf.py build`: what changed is compiled again and linked), no merged binary,
+  assets or licenses: only xiaozhi.bin (flash it at 0x20000) and INFO.txt, in OutDir\<commit>\<board>-fast.
+  If something the configuration depends on changed since the last full build of that worktree
+  (sdkconfig.defaults*, the board's config.json, the component lock, a CMakeLists.txt or
+  idf_component.yml, the ESP-IDF, or files added or removed under main/), it does the full build
+  instead and says so. Never for publishing: make_robot_release.py refuses a fast build.
 #>
 param(
     [ValidateSet("diy", "waveshare", "both")] [string]$Board = "both",
@@ -41,7 +52,8 @@ param(
     [string]$WorkDir = $env:LATIDDO_WORK,
     [string]$OutDir = $env:LATIDDO_OUT,
     [string]$Python = $env:LATIDDO_PYTHON,
-    [switch]$NoTests
+    [switch]$NoTests,
+    [switch]$Fast
 )
 $ErrorActionPreference = "Stop"
 $Boards = @{
@@ -83,8 +95,23 @@ New-Item -ItemType Directory -Force $out, $WorkDir | Out-Null
 $started = Get-Date
 $summary = @()
 
+# 0.6.32: what the configuration of a build worktree depends on (-Fast reuses it while it matches):
+# the git blobs of those files, the names of the files under main/ (a new source needs CMake again),
+# the ESP-IDF and the board
+function ConfigStamp($wt, $boardName) {
+    $files = @(git -C $wt ls-files -s -- "sdkconfig.defaults*" "main/boards/$boardName/config.json" `
+                   "main/boards/latiddo-common/tools/pinned-dependencies.lock" "*CMakeLists.txt" "*idf_component.yml")
+    $names = @(git -C $wt ls-files -- main)
+    $text = (@("board $boardName", "idf $((git -C $IdfPath describe --tags --always).Trim())") + $files + $names) -join "`n"
+    $bytes = [Text.Encoding]::UTF8.GetBytes($text)
+    return ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes)) -replace "-", "").ToLower()
+}
+
 # ---------------------------------------------------------------- 1. PC unit tests
-if (-not $NoTests) {
+if ($Fast -and -not $NoTests) {
+    Write-Host "-Fast: the PC tests are not run (run them before: build_local.ps1 without -Fast, or the test list)" -ForegroundColor Yellow
+}
+if (-not $NoTests -and -not $Fast) {
     Step "PC unit tests ($short)"
     $tests = Join-Path $WorkDir "tests"
     if (Test-Path $tests) { git -C $repo worktree remove --force $tests 2>$null; Remove-Item -Recurse -Force $tests -ErrorAction SilentlyContinue }
@@ -118,7 +145,9 @@ if (-not $NoTests) {
         @("infos_test", "infos_test.cc"),
         @("wifi_setup_test", "wifi_setup_test.cc ../esp-wifi-connect/wifi_setup_rules.cc"),
         @("draw_test", "draw_test.cc ../latiddo_draw_rules.cc"),
-        @("channel_test", "channel_test.cc"))
+        @("channel_test", "channel_test.cc"),
+        @("replay_test", "replay_test.cc ../latiddo_textchat_rules.cc ../latiddo_end_mark.cc"),
+        @("wake_test", "wake_test.cc"))
     $env:TZ = "UTC0"
     foreach ($t in $list) {
         $exe = Join-Path $bin "$($t[0]).exe"
@@ -184,6 +213,43 @@ foreach ($b in $which) {
     $appDesc = "$wt\build\esp-idf\esp_app_format\CMakeFiles\__idf_esp_app_format.dir\esp_app_desc.c.obj"
     if (Test-Path $appDesc) { Remove-Item $appDesc -Force }
     $t0 = Get-Date
+    $stampFile = "$wt\build\latiddo-config.stamp"
+    $stamp = ConfigStamp $wt $p.name
+    $quick = $Fast -and (Test-Path $stampFile) -and ((Get-Content $stampFile -Raw).Trim() -eq $stamp) -and (Test-Path "$wt\build\build.ninja")
+    if ($Fast -and -not $quick) {
+        Write-Host "  -Fast: the configuration changed since the last full build of this worktree (or there is none): a full build this time" -ForegroundColor Yellow
+    }
+    if ($quick) {
+        Write-Host "  -Fast: same configuration as the last full build: only idf.py build"
+        $cmd = @"
+`$ErrorActionPreference = 'Stop'
+. '$IdfPath\export.ps1' | Out-Null
+`$env:PYTHONPATH = '$PSScriptRoot\lf_python'
+Set-Location '$wt'
+idf.py build
+exit `$LASTEXITCODE
+"@
+        pwsh -NoProfile -Command $cmd
+        if ($LASTEXITCODE -ne 0) { Fail "$($p.name): build failed (log above)" }
+        $mins = [math]::Round(((Get-Date) - $t0).TotalMinutes, 1)
+        $sdk = Get-Content "$wt\sdkconfig"
+        foreach ($opt in @("$($p.symbol)=y") + $Checks) {
+            if ($sdk -notcontains $opt) { Fail "$($p.name): missing $opt in sdkconfig" }
+        }
+        $o = Join-Path $out "$b-fast"
+        New-Item -ItemType Directory -Force $o | Out-Null
+        Remove-Item "$o\*" -Force -ErrorAction SilentlyContinue
+        Copy-Item "$wt\build\xiaozhi.bin" $o -Force
+        $app = Get-Item "$o\xiaozhi.bin"
+        $info = @("board: $($p.name)", "language: es-ES", "commit: $sha", "built: local, $(Get-Date -Format s), $mins min",
+                  "build: FAST, only to test (not for publishing): flash xiaozhi.bin at 0x20000",
+                  "ESP-IDF: $((git -C $IdfPath describe --tags --always).Trim())", $pageNote, "",
+                  ("{0}  xiaozhi.bin  {1:N0} B" -f (Get-FileHash $app.FullName).Hash.ToLower(), $app.Length))
+        $info | Set-Content -Encoding utf8 "$o\INFO.txt"
+        $info | ForEach-Object { Write-Host $_ }
+        $summary += ("{0,-22} FAST build in {1} min -> {2}" -f $p.name, $mins, $o)
+        continue
+    }
     # ESP-IDF's environment in a child process (export.ps1 changes PATH and IDF_* for the session)
     $cmd = @"
 `$ErrorActionPreference = 'Stop'
@@ -199,6 +265,7 @@ exit `$LASTEXITCODE
     pwsh -NoProfile -Command $cmd
     if ($LASTEXITCODE -ne 0) { Fail "$($p.name): build failed (log above)" }
     $mins = [math]::Round(((Get-Date) - $t0).TotalMinutes, 1)
+    $stamp | Set-Content -Encoding ascii $stampFile  # 0.6.32: -Fast reuses this configuration
 
     $sdk = Get-Content "$wt\sdkconfig"
     foreach ($opt in @("$($p.symbol)=y") + $Checks) {
@@ -208,6 +275,12 @@ exit `$LASTEXITCODE
     New-Item -ItemType Directory -Force $o | Out-Null
     Copy-Item "$wt\build\merged-binary.bin", "$wt\build\xiaozhi.bin" $o -Force
     $cut = & $Python "$wt\main\boards\latiddo-common\tools\cut_firmware.py" "$o\merged-binary.bin" --xiaozhi "$o\xiaozhi.bin" --app "$o\app_0x20000.bin" 2>&1
+    # 0.6.32: the «Hey Gigi» assets (the same app; only srmodels.bin and index.json change)
+    $wake = & $Python "$wt\main\boards\latiddo-common\tools\make_wake_assets.py" --base "$wt\build\generated_assets.bin" `
+        --sdkconfig "$wt\sdkconfig" --esp-sr-models "$wt\managed_components\espressif__esp-sr\model" `
+        --out "$o\assets-heygigi.bin" 2>&1
+    if ($LASTEXITCODE -ne 0) { $wake | ForEach-Object { Write-Host $_ }; Fail "$($p.name): make_wake_assets.py failed" }
+    $cut = @($cut) + @($wake | Select-Object -Last 2)
     $info = @("board: $($p.name)", "language: es-ES", "commit: $sha", "built: local, $(Get-Date -Format s), $mins min",
               "ESP-IDF: $((git -C $IdfPath describe --tags --always).Trim())", $pageNote, "") + $cut + "" +
             (Get-ChildItem $o -Filter *.bin | ForEach-Object { "{0}  {1}  {2:N0} B" -f (Get-FileHash $_.FullName).Hash.ToLower(), $_.Name, $_.Length })

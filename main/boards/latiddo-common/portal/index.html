@@ -643,7 +643,7 @@ body.fit .wx .big{font-size:24px}
         <div class="card"><h2>Próximas horas</h2><div id="t-next"><div class="empty">—</div></div></div>
         <div class="card"><h2>Recordatorios</h2><div id="t-rem"><div class="empty">—</div></div></div>
         <div class="card"><h2>Hábitos</h2><div id="t-hab"><div class="empty">—</div></div></div>
-        <div class="card"><h2>Focus</h2><div id="t-focus"><div class="empty">—</div></div></div>
+        <div class="card"><h2 id="t-focus-h">Focus</h2><div id="t-focus"><div class="empty">—</div></div></div>
         <div class="card"><h2 class="claude-h"><b>Claude</b><span class="live" id="c-live"></span></h2><div id="t-claude"><div class="empty">—</div></div></div>
       </div>
       </div>
@@ -741,10 +741,10 @@ body.fit .wx .big{font-size:24px}
         <div class="vol-row"><input type="range" id="s-vol" min="0" max="100" step="5" value="60" aria-label="Volumen de Latiddo"><output id="s-vol-v" for="s-vol">60 %</output></div>
         <p class="note">Cambia en Latiddo al moverla; al soltarla, un pitido corto de prueba.</p>
       </div>
-      <div class="card"><h2 class="with-btn">Sensibilidad de «Latido»<button class="soft hidden" id="s-wake-reset" type="button">De fábrica</button></h2>
+      <div class="card"><h2 class="with-btn">Sensibilidad de «<span class="ww">Latido</span>»<button class="soft hidden" id="s-wake-reset" type="button">De fábrica</button></h2>
         <div class="vol-row"><input type="range" id="s-wake" min="1" max="9" step="1" value="5" aria-label="Sensibilidad de «Latido»"><output id="s-wake-v" for="s-wake">De fábrica</output></div>
         <div class="range-ends"><span>Baja</span><span>Alta</span></div>
-        <div class="help"><b class="ht">Más alta</b><ul><li>Te oye antes, también de lejos o hablando bajo.</li><li>Se despierta más veces sin querer (la tele, una conversación).</li></ul><b class="ht">Más baja</b><ul><li>Casi nunca se despierta solo.</li><li>Tendrás que decir «Latido» más claro y más cerca.</li></ul></div>
+        <div class="help"><b class="ht">Más alta</b><ul><li>Te oye antes, también de lejos o hablando bajo.</li><li>Se despierta más veces sin querer (la tele, una conversación).</li></ul><b class="ht">Más baja</b><ul><li>Casi nunca se despierta solo.</li><li>Tendrás que decir «<span class="ww">Latido</span>» más claro y más cerca.</li></ul></div>
       </div>
       <div class="card hidden" id="s-talk-row"><label class="switch"><input type="checkbox" id="s-talk"><span class="sw"></span>
           <span>Escucharte siempre mientras habla<small id="s-talk-help"></small></span></label></div>
@@ -767,7 +767,7 @@ body.fit .wx .big{font-size:24px}
       <div class="card" id="s-bat-card">
         <div class="chips" id="s-bateria"></div>
         <label class="switch"><input type="checkbox" id="s-listen"><span class="sw"></span>
-          <span>Con batería, escuchar «Latido»<small id="s-listen-help"></small></span></label>
+          <span>Con batería, escuchar «<span class="ww">Latido</span>»<small id="s-listen-help"></small></span></label>
       </div>
       <div class="card" id="b-card">
         <h2>Últimas 24 h</h2>
@@ -947,11 +947,11 @@ body.fit .wx .big{font-size:24px}
       <div class="tabpanel" data-panel="conexiones"><div class="card"><div class="chips" id="s-conexiones"></div>
         <p class="note">Abre esta página en <b style="color:var(--cyan)" id="s-host">http://latiddo.local</b> o, si no funciona, en la IP.</p></div>
         <div class="card" id="ws-card"><h2>Buscar en internet</h2>
-          <div class="seg" id="ws-seg" role="radiogroup" aria-label="Buscador"><label><input type="radio" name="ws" value="xiaozhi"><span id="ws-xz-name">xiaozhi.me</span></label><label><input type="radio" name="ws" value="tavily">Tavily</label><label><input type="radio" name="ws" value="exa">Exa</label><label><input type="radio" name="ws" value="searxng">SearXNG en casa</label></div>
+          <div class="seg" id="ws-seg" role="radiogroup" aria-label="Buscador"><label><input type="radio" name="ws" value="xiaozhi"><span id="ws-xz-name">El servidor de la IA</span></label><label><input type="radio" name="ws" value="tavily">Tavily</label><label><input type="radio" name="ws" value="exa">Exa</label><label><input type="radio" name="ws" value="searxng">SearXNG en casa</label></div>
           <div id="ws-body"></div><div class="ws-res hidden" id="ws-res" aria-live="polite"></div>
         </div>
         <div class="card" id="ha-card"><h2>Home Assistant</h2>
-          <p class="note" style="margin-top:4px">Controla tu casa por voz: «Latido, apaga la luz del salón». Latiddo habla con tu Home Assistant dentro de tu red: la nube nunca ve la dirección ni el token.</p>
+          <p class="note" style="margin-top:4px">Controla tu casa por voz: «<span class="ww">Latido</span>, apaga la luz del salón». Latiddo habla con tu Home Assistant dentro de tu red: la nube nunca ve la dirección ni el token.</p>
           <div id="ha-body"></div><div class="ws-res hidden" id="ha-res" aria-live="polite"></div>
           <div class="help"><b class="ht">Cómo se configura</b><ul>
             <li>Dirección: la de tu Home Assistant con su puerto, normalmente <code>http://IP:8123</code>.</li>
@@ -1021,7 +1021,7 @@ body.fit .wx .big{font-size:24px}
         <div class="hidden" id="ota-new"><div class="ota-v"><b id="ota-v"></b><span id="ota-date"></span></div><ul class="ota-notes" id="ota-notes"></ul></div>
         <div class="bar hidden" id="ota-bar"><i id="ota-fill" style="width:0"></i></div>
         <div class="row"><button class="btn" type="button" id="ota-check">Buscar actualización</button><button class="btn hidden" type="button" id="ota-go">Actualizar</button><button class="soft hidden" type="button" id="ota-back"></button></div>
-        <div class="help"><b class="ht">Cómo se actualiza</b><ul><li>Por WiFi, desde releases.latiddo.com.</li><li>Solo el programa de Latiddo, en la otra mitad de su memoria.</li><li>Los ajustes, el WiFi, los hábitos y los recordatorios no se tocan.</li></ul><b class="ht">Si algo va mal</b><ul><li>Se comprueba antes de instalarla.</li><li>Si la versión nueva no arranca bien, Latiddo vuelve solo a la anterior.</li></ul></div>
+        <div class="help"><b class="ht">Cómo se actualiza</b><ul><li>Por WiFi, desde releases.latiddo.com.</li><li>Solo el programa de Latiddo, en la otra mitad de su memoria.</li><li>Los ajustes, el WiFi, los hábitos y los recordatorios no se tocan.</li></ul><b class="ht">Si algo va mal</b><ul><li>Se comprueba antes de instalarla.</li><li>Si la versión nueva no arranca bien, o se apaga o se reinicia antes de un minuto, Latiddo vuelve solo a la anterior.</li></ul></div>
       </div>
       <div class="card hidden" id="s-keys-card"><h2>Botones</h2>
         <div class="seg" id="s-keys" role="radiogroup" aria-label="Botones"><label><input type="radio" name="keys" value="1">1 botón</label><label><input type="radio" name="keys" value="3">3 botones</label></div>
@@ -1052,13 +1052,19 @@ const DEMO=location.protocol==="file:"||location.search.indexOf("demo")>=0,demoT
 let demoRep={state:"idle",at:0},demoAiRetried=false;
 const DAYS=["dom","lun","mar","mié","jue","vie","sáb"],MONTHS=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 let st=null,today=null,skew=0,got=0,failSince=0;
+// 0.6.32: the wake word the assets carry («Latido» or «Hey Gigi»), from /api/status; every text that names it
+let WW="Latido";
+function wwq(){return"«"+WW+"»"}
+function setWakeWord(w){w=w||"Latido";if(w===WW&&document.querySelector(".ww")?.textContent===w)return;WW=w;
+  document.querySelectorAll(".ww").forEach(e=>e.textContent=w);$("s-wake").setAttribute("aria-label","Sensibilidad de "+wwq());
+  if($("s-listen-help").textContent)listenHelp();if($("s-talk-help")&&$("s-talk-help").textContent)talkHelp()}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 
 /* ---------- demo data (screenshots, opening the file directly) ---------- */
 // Battery: ?demo&bat=78c charging, ?demo&bat=97f on cable and charged, ?demo&bat=15 on battery, ?demo&bat=no none (default 78c)
 let demoCity=/city=no/.test(location.search)?null:{name:"Madrid",lat:40.4168,lon:-3.7038};
 let demoOta={state:"idle",pct:0,t0:0};
-const demoWs=/board=ws/.test(location.search);let demoKeys=/keys=3/.test(location.search)?3:1,demoFit=!/bat=usb/.test(location.search);
+const demoWw=/ww=gigi/.test(location.search)?"Hey Gigi":"Latido";const demoWs=/board=ws/.test(location.search);let demoKeys=/keys=3/.test(location.search)?3:1,demoFit=!/bat=usb/.test(location.search);
 let demoListen=true,demoVolume=60,demoEye=(/eye=(\w+)/.exec(location.search)||[0,"cyan"])[1];
 let demoWake=5,demoBright=75,demoTz="auto";
 const DEMO_ZONES=[{id:"Europe/Madrid",label:"España (península y Baleares)"},{id:"Atlantic/Canary",label:"España (Canarias)"},
@@ -1145,7 +1151,7 @@ function demoWsUsage(){const d=demoWsSet;if(!d.usageAt)return undefined;const t=
 function demoWsJson(){const d=demoWsSet,t=d.testAt?(Date.now()-d.testAt<1800?{state:"running",message:"Probando…"}:d.provider==="searxng"?
   {state:"error",message:"SearXNG responde 403: activa «json» en formats (settings.yml)."}:{state:"ok",message:"Funciona: 3 resultados en 1,4 s"}):undefined;
   const ap=d.applyAt?{state:Date.now()-d.applyAt<1500?"connecting":"done"}:undefined;
-  return{test:t,apply:ap,usage:demoWsUsage(),provider:d.provider,searxng:d.searxng,providers:[{id:"xiaozhi",name:"xiaozhi.me",key:""},
+  return{test:t,apply:ap,usage:demoWsUsage(),provider:d.provider,searxng:d.searxng,providers:[{id:"xiaozhi",name:"El servidor de la IA",key:""},
   {id:"tavily",name:"Tavily",key:d.tavily},{id:"exa",name:"Exa",key:d.exa},{id:"searxng",name:"SearXNG",key:""}]}}
 // Home Assistant (0.6.21): ?demo&home=ok (configured), ?demo&home=bad (configured, «Probar» fails: 401)
 const demoHa={url:/home=(ok|bad)/.test(location.search)?"http://192.168.1.20:8123":"",token:/home=(ok|bad)/.test(location.search)?"••••••••ab12":"",
@@ -1251,20 +1257,22 @@ function demo(path,opt){
   if(path==="/api/zones")return Object.assign(demoZone(),{zones:DEMO_ZONES});
   if(path==="/api/ota"&&opt&&opt.method==="POST"){const a=JSON.parse(opt.body).action;
     if(a==="check"){demoOta.state="checking";setTimeout(()=>{demoOta.state=/ota=none/.test(location.search)?"none":"available"},900)}
+    // 0.6.32: ?ota=off|restart|failed|not_started: it went back to 0.6.7 from 0.6.8 (back_why)
     if(a==="update"){demoOta.state="downloading";demoOta.pct=0;demoOta.t0=Date.now()}
     if(a==="back")return{ok:true,message:"Volviendo a la versión anterior…"};
     return{ok:true,message:"…"}}
+  const demoBack=(location.search.match(/ota=(off|restart|failed|not_started)/)||[])[1]||null;
   if(path==="/api/ota"){if(demoOta.state==="downloading"){demoOta.pct=Math.min(100,Math.round((Date.now()-demoOta.t0)/60));if(demoOta.pct>=100)demoOta.state="done"}
     return{state:demoOta.state,current:"0.6.7",board:"latiddo-proto",latest:"0.6.8",date:"2026-11-30",
       notes:["Listas: la compra y las tareas, también por voz","El chat entiende «apunta leche»","Arreglos en el modo viaje"],
-      size:4410000,pct:demoOta.pct,error:"",slot:"ota_0",slot_size:5505024,rolled_back:null,pending:/ota=pending/.test(location.search)&&Date.now()-demoT0<9000,previous:/ota=back/.test(location.search)?"0.6.6":null}}
+      size:4410000,pct:demoOta.pct,error:"",slot:"ota_0",slot_size:5505024,rolled_back:demoBack?"0.6.8":null,back_why:demoBack,pending:/ota=pending/.test(location.search)&&Date.now()-demoT0<9000,previous:/ota=back/.test(location.search)?"0.6.6":null}}
   if(path==="/api/settings"&&opt&&opt.method==="POST"&&typeof JSON.parse(opt.body).server==="string")return demoSrvPost(JSON.parse(opt.body).server);
   if(path==="/api/settings"&&opt&&opt.method==="POST"&&JSON.parse(opt.body).server_retry){
     demoRetryAt=Date.now()+4000;return{ok:true,message:"Reintenta en 4 s (como mucho uno cada 10 s).",server:demoSrv()}}
   if(path==="/api/settings"&&opt&&opt.method==="POST"&&"buttons" in JSON.parse(opt.body)){demoKeys=JSON.parse(opt.body).buttons;return{ok:true,message:"Botones: "+demoKeys+". Latiddo se reinicia para aplicarlo."}}
   if(path==="/api/settings"&&opt&&opt.method==="POST"&&"battery_fitted" in JSON.parse(opt.body)){demoFit=JSON.parse(opt.body).battery_fitted;return{ok:true,message:(demoFit?"Batería: sí.":"Sin batería · por USB.")+" Latiddo se reinicia para aplicarlo."}}
   if(path==="/api/settings"&&opt&&opt.method==="POST"){demoListen=JSON.parse(opt.body).listen_on_battery;
-    return{ok:true,message:demoListen?"Con batería escuchará «Latido».":"Con batería no escuchará «Latido»: háblale con el botón."}}
+    return{ok:true,message:demoListen?"Con batería escuchará "+wwq()+".":"Con batería no escuchará "+wwq()+": háblale con el botón."}}
   if(path==="/api/battery/log")return demoLog();
   if(path==="/api/action"&&opt&&opt.method==="POST"){const b=JSON.parse(opt.body);
     if(b.action==="volume")demoVolume=b.value;else if(b.action==="vol_up")demoVolume=Math.min(100,demoVolume+10);
@@ -1292,13 +1300,13 @@ function demo(path,opt){
   if(path==="/api/telegram")return demoTgApi(opt);
   if(opt&&opt.method&&opt.method!=="GET")return{ok:true,message:"Hecho."};
   if(path==="/api/status")return Object.assign({state:"idle",state_text:/focus=1/.test(location.search)?"Focus":"Reposo",focus:/focus=1/.test(location.search),silence:false,silence_min:0,
-    wifi:{ssid:"MiCasa",rssi:-52,ip:"192.168.1.50",bssid:"02:00:00:00:00:a1",channel:4},host:"latiddo-a1b2.local",alias:"latiddo.local",version:"2.6.0",latiddo_version:"0.6.10",settings:{eye_color:demoEye,rest:demoRest,face:demoFace,listen_on_battery:demoListen,talk_over_battery:false,claude:demoClaudeSet,wake_sensitivity:demoWake,wake_steps:9,wake_factory:5,brightness:demoBright,zone:demoZone(),...(demoWs?{battery_fitted:demoFit}:{brightness_levels:true,buttons:demoKeys,buttons_saved:demoKeys})},cc:{state:/cc=(\w+)/.test(location.search)?/cc=(\w+)/.exec(location.search)[1]:"working",sessions:1,last_event_s:12},board:demoWs?"latiddo-waveshare-154":"latiddo-proto",volume:demoVolume,battery:demoBattery(),city:demoCity,
+    wifi:{ssid:"MiCasa",rssi:-52,ip:"192.168.1.50",bssid:"02:00:00:00:00:a1",channel:4},host:"latiddo-a1b2.local",alias:"latiddo.local",version:"2.6.0",latiddo_version:"0.6.10",settings:{eye_color:demoEye,rest:demoRest,face:demoFace,listen_on_battery:demoListen,talk_over_battery:false,claude:demoClaudeSet,wake_word:demoWw,wake_sensitivity:demoWake,wake_steps:9,wake_factory:5,brightness:demoBright,zone:demoZone(),...(demoWs?{battery_fitted:demoFit}:{brightness_levels:true,buttons:demoKeys,buttons_saved:demoKeys})},cc:{state:/cc=(\w+)/.test(location.search)?/cc=(\w+)/.exec(location.search)[1]:"working",sessions:1,last_event_s:12},board:demoWs?"latiddo-waveshare-154":"latiddo-proto",volume:demoVolume,battery:demoBattery(),city:demoCity,
     device:"latiddo-robot",claude:demoClaude(),bridge_latest:"1.3.0",flight:{active:false,rhythm:"4-6"},server:demoSrv(),
     weather:demoCity?{temp:"14°",detail:"nubes y claros · máx 16° · humedad 81 %",age_s:300}:null},clock);
   const rems=[rem(3,25,"Llamar a mamá"),rem(4,190,"Sacar la basura"),rem(5,60*20,"Cita del médico"),rem(6,60*50,"Regar las plantas")];
   if(path==="/api/reminders")return Object.assign({reminders:rems,max:20},clock);
   return Object.assign({claude:demoClaude(),
-    timers:[{id:1,label:"pasta",seconds:600,left:412,due:false}],ringing:[],reminders:rems,
+    timers:/notimer=1/.test(location.search)?[]:[{id:1,label:"pasta",seconds:600,left:412,due:false}],ringing:[],reminders:rems,
     focus:{active:/focus=1/.test(location.search),phase:"work",title:"Focus · bloque 2",prompt:"",left:14*60+32,total:25*60}},clock);
 }
 // 0.6.20: the AI's server in the demo: ?demo&server=own (yours, at home) or =bad (yours, «no contesta»;
@@ -1365,6 +1373,7 @@ function remRow(r,del){
 /* ---------- status ---------- */
 async function loadStatus(){
   try{const s=await api("/api/status");st=s;skew=s.now-Date.now()/1000;got=Date.now();
+    if(s.settings)setWakeWord(s.settings.wake_word);
     $("dot").className="dot";
     let t="En línea · "+s.state_text;if(s.silence)t+=" · Silencio";$("state").textContent=t;
     // for fitHeader (0.6.20); 0.6.30: «Sin servidor» while the check at start-up fails (not «Activando»)
@@ -1474,6 +1483,8 @@ function renderClaude(c){
 // Focus: the block or the break, and under it the timers running (0.6.7: they were in Próximas horas)
 function renderFocus(){
   const f=today&&today.focus,ts=(today&&today.timers)||[];
+  // 0.6.32: the title by what is running (a timer alone is not a Focus)
+  $("t-focus-h").textContent=ts.length?(f&&f.active?"Focus y temporizadores":"Temporizadores"):"Focus";
   const tm=ts.map(t=>'<div class="item"><div class="what">⏱ '+(t.label?esc(t.label):"Temporizador "+t.id)+
     '</div><div class="in" data-left="'+t.left+'" data-due="'+(t.due?1:0)+'">'+(t.due?"terminado":mmss(t.left))+'</div></div>').join("");
   if(!f||!f.active){$("t-focus").innerHTML=(tm?'':'<div class="empty">Apagado. Pulsa «Focus» para 25 min.</div>')+(tm?'<div class="tmrs only">'+tm+'</div>':'');return}
@@ -2116,14 +2127,14 @@ document.addEventListener("click",async e=>{
   btn.textContent=ok?"Copiado":"Selecciónalo y cópialo";setTimeout(()=>{btn.textContent="Copiar"},1800);
 });
 function listenHelp(){
-  $("s-listen-help").textContent=$("s-listen").checked?"Con batería sigue escuchando «Latido», como con cable; gasta algo más."
+  $("s-listen-help").textContent=$("s-listen").checked?"Con batería sigue escuchando "+wwq()+", como con cable; gasta algo más."
     :"Apagado, con batería se le habla con el botón (tarda un poco más en empezar a escuchar) y gasta menos. Con cable siempre escucha.";
 }
 // «Escucharte siempre mientras habla» (0.6.13, off by default, with cable or battery; only boards
 // that can listen while they talk; VOL- twice in standby changes it too)
 function talkHelp(){
   $("s-talk-help").textContent=$("s-talk").checked?"Te escucha mientras habla y puedes cortarle hablando. Puede oírse a sí mismo y cortarse solo."
-    :"Mientras habla no te escucha. Para cortarle, di «Latido» o pulsa el botón.";
+    :"Mientras habla no te escucha. Para cortarle, di "+wwq()+" o pulsa el botón.";
 }
 $("s-talk").addEventListener("change",async e=>{
   const on=e.target.checked;talkHelp();const j=await post("/api/settings",{talk_over_battery:on});toast(j.ok?j.message:j.error,!j.ok);
@@ -2355,18 +2366,18 @@ function renderSearch(){
   if(!ws||!ws.providers)return;
   document.querySelectorAll('#ws-seg input').forEach(i=>i.checked=i.value===wsPick);
   const p=ws.providers.find(x=>x.id===wsPick)||{},cur=ws.provider===wsPick,name=p.name||wsPick;
-  const own=srvOwn();$("ws-xz-name").textContent=own?"Tu servidor":"xiaozhi.me";  // 0.6.20
+  const own=srvOwn();  // 0.6.32: «El servidor de la IA» in both cases (in the HTML)
   const warn=own?'<div class="ws-warn">Si tu servidor también busca por su cuenta, apaga su búsqueda: si no, pueden buscar los dos.</div>':
     '<div class="ws-warn">Apaga «Web Search» en la '+'<a href="https://xiaozhi.me/console/agents" target="_blank" rel="noopener noreferrer">'+'consola de xiaozhi.me</a>: si no, pueden buscar los dos.</div>';
   const help='<div class="help"><b class="ht">Qué se envía</b><ul><li>Solo el texto a buscar, nunca tu voz ni nada más.</li>'+
     '<li>Latiddo lee como mucho 3 resultados, recortados, y te lo cuenta con sus palabras.</li></ul></div>';
   let h="";
   if(wsPick==="xiaozhi"&&own){
-    h='<p class="note" style="margin-top:12px">De serie. Busca tu servidor, si lo tiene configurado. Latiddo no busca por su cuenta ni necesita clave.</p>'+
-      (cur?"":'<div class="ws-key"><button class="btn" type="button" data-ws="use">Usar tu servidor</button></div>');
+    h='<p class="note" style="margin-top:12px">De serie. Busca el servidor de la IA (el tuyo), solo si le has configurado una búsqueda. Si no la tiene, la IA no podrá buscar: elige Tavily. Latiddo no busca por su cuenta ni necesita clave.</p>'+
+      (cur?"":'<div class="ws-key"><button class="btn" type="button" data-ws="use">Usar el servidor de la IA</button></div>');
   }else if(wsPick==="xiaozhi"){
-    h='<p class="note" style="margin-top:12px">De serie. Busca el servidor de xiaozhi.me. Para que funcione, actívalo en su consola: entra en <a href="https://xiaozhi.me/console/agents" target="_blank" rel="noopener noreferrer">xiaozhi.me</a> → tu agente → Extensions y marca «Web Search» (prueba gratuita por tiempo limitado). Latiddo no busca por su cuenta ni necesita clave.</p>'+
-      (cur?"":'<div class="ws-key"><button class="btn" type="button" data-ws="use">Usar xiaozhi.me</button></div>');
+    h='<p class="note" style="margin-top:12px">De serie. Busca el servidor de la IA (xiaozhi.me), si activas «Web Search» en su consola: entra en <a href="https://xiaozhi.me/console/agents" target="_blank" rel="noopener noreferrer">xiaozhi.me</a> → tu agente → Extensiones. Es una prueba gratuita por tiempo limitado, con 50 búsquedas al mes por cuenta, compartidas entre todos tus agentes, que se reinician el día 1. Si buscas a menudo, elige Tavily. Latiddo no busca por su cuenta ni necesita clave.</p>'+
+      (cur?"":'<div class="ws-key"><button class="btn" type="button" data-ws="use">Usar el servidor de la IA</button></div>');
   }else if(wsPick==="searxng"){
     h='<label class="ws-key" style="display:block">Dirección de tu SearXNG<input type="text" id="ws-url" maxlength="128" value="'+esc(ws.searxng||"")+'" placeholder="http://192.168.1.20:8080"></label>'+
       '<div class="ws-key"><button class="btn" type="button" data-ws="save">'+(cur?"Guardar":"Usar SearXNG")+'</button>'+
@@ -2405,7 +2416,7 @@ async function wsApply(t0){
   let s=null;try{const j=await api("/api/websearch");if(j&&j.providers){ws=j;s=j.apply&&j.apply.state}}catch(e){}
   const p=(ws.providers||[]).find(x=>x.id===ws.provider)||{},xz=ws.provider==="xiaozhi";
   if(s==="done"){renderSearch();wsResult(true,xz?"Listo: busca "+srvName()+".":"Listo: la IA ya puede buscar con "+(p.name||ws.provider)+".");return}
-  if(s==="failed"){renderSearch();wsResult(false,"Guardado, pero no se ha podido reconectar con "+srvName()+": se aplicará la próxima vez que digas «Latido».");return}
+  if(s==="failed"){renderSearch();wsResult(false,"Guardado, pero no se ha podido reconectar con "+srvName()+": se aplicará la próxima vez que digas "+wwq()+".");return}
   const late=Date.now()-t0>4000&&s==="waiting";
   if(Date.now()-t0>60000){wsResult(true,"Guardado: se aplicará al terminar la conversación con Latiddo.");return}
   const r=$("ws-res");r.className="ws-res ok";r.textContent=late?"Aplicando… al terminar la conversación con Latiddo.":"Aplicando…";
@@ -2462,7 +2473,7 @@ $("ha-body").addEventListener("click",async e=>{const b=e.target.closest("[data-
 async function haApply(t0,msg){
   let s=null;try{const j=await api("/api/home");if(j&&j.url!==undefined){ha=j;s=j.apply&&j.apply.state}}catch(e){}
   if(s==="done"){renderHome();haResult(true,ha.ready?"Listo: Latiddo ya puede controlar tu Home Assistant. Pulsa «Probar» para comprobar la conexión.":msg);return}
-  if(s==="failed"){renderHome();haResult(false,"Guardado, pero no se ha podido reconectar con "+srvName()+": se aplicará la próxima vez que digas «Latido».");return}
+  if(s==="failed"){renderHome();haResult(false,"Guardado, pero no se ha podido reconectar con "+srvName()+": se aplicará la próxima vez que digas "+wwq()+".");return}
   if(Date.now()-t0>60000){haResult(true,"Guardado: se aplicará al terminar la conversación con Latiddo.");return}
   const late=Date.now()-t0>4000&&s==="waiting",r=$("ha-res");r.className="ws-res ok";
   r.textContent=late?"Aplicando… al terminar la conversación con Latiddo.":"Aplicando…";
@@ -2549,22 +2560,31 @@ function renderOta(){
   const j=ota;if(!j)return;const busy=j.state==="checking"||j.state==="downloading"||j.state==="done";
   const pl=st&&st.board?" · "+esc(boardLabel(st.board)):"";
   let msg="Versión instalada: Latiddo "+esc(j.current)+pl+".";
-  if(j.rolled_back)msg="La "+esc(j.rolled_back)+" no arrancó bien y Latiddo volvió a la "+esc(j.current)+".";
+  // 0.6.32: why it went back (back_why): switched off or restarted in its first minute, it may be good
+  const rb=j.rolled_back?esc(j.rolled_back):"",cur=esc(j.current),soft=j.back_why==="off"||j.back_why==="restart";
+  if(j.rolled_back)msg=j.back_why==="off"?"La "+rb+" se apagó antes de quedarse instalada (tiene que estar encendida un minuto) y Latiddo volvió a la "+cur+". Puedes instalarla otra vez.":
+    j.back_why==="restart"?"La "+rb+" se reinició antes de quedarse instalada (tiene que funcionar un minuto seguido) y Latiddo volvió a la "+cur+". Puedes instalarla otra vez.":
+    j.back_why==="failed"?"La "+rb+" falló al poco de arrancar y Latiddo volvió a la "+cur+".":
+    "La "+rb+" no arrancó bien y Latiddo volvió a la "+cur+".";
   else if(j.pending)msg="Latiddo "+esc(j.current)+" acaba de instalarse: se queda si funciona bien un minuto.";
   if(j.state==="checking")msg="Buscando en releases.latiddo.com…";
   if(j.state==="none")msg="Tienes la última versión: Latiddo "+esc(j.current)+pl+".";
-  if(j.state==="available")msg="Hay una versión nueva ("+fmtMB(j.size)+"). Tienes la "+esc(j.current)+pl+".";
+  // 0.6.32: the version that just went back, offered again
+  const again=j.state==="available"&&!!j.rolled_back&&j.latest===j.rolled_back;
+  if(j.state==="available")msg=!again?"Hay una versión nueva ("+fmtMB(j.size)+"). Tienes la "+esc(j.current)+pl+".":
+    soft?"La "+rb+" no llegó a quedarse instalada: puedes instalarla otra vez ("+fmtMB(j.size)+"). Después, déjala encendida un minuto.":
+    "La "+rb+" ya falló en este Latiddo. Puedes probarla otra vez ("+fmtMB(j.size)+"); si vuelve a fallar, cuéntanoslo en Ayuda → «Contar un fallo».";
   if(j.state==="downloading")msg="Descargando e instalando… "+j.pct+" %. Latiddo sigue funcionando mientras tanto.";
   if(j.state==="done")msg="Instalada. Latiddo se está reiniciando; esta página se recarga sola.";
   if(j.state==="error")msg=esc(j.error||"No se pudo.");
-  $("ota-msg").innerHTML=msg;$("ota-msg").classList.toggle("warn",j.state==="error"||!!j.rolled_back);
+  $("ota-msg").innerHTML=msg;$("ota-msg").classList.toggle("warn",j.state==="error"||(!!j.rolled_back&&(j.state!=="available"||!again)));
   const show=j.state==="available"||j.state==="downloading"||j.state==="done";
   $("ota-new").classList.toggle("hidden",!show);
   if(show){$("ota-v").textContent="Latiddo "+j.latest;$("ota-date").textContent=j.date||"";
     $("ota-notes").innerHTML=(j.notes||[]).map(n=>"<li>"+esc(n)+"</li>").join("")}
   $("ota-bar").classList.toggle("hidden",j.state!=="downloading"&&j.state!=="done");$("ota-fill").style.width=j.pct+"%";
   $("ota-check").classList.toggle("hidden",j.state==="available"||busy);
-  $("ota-go").classList.toggle("hidden",j.state!=="available");$("ota-go").textContent="Actualizar a la "+j.latest;
+  $("ota-go").classList.toggle("hidden",j.state!=="available");$("ota-go").textContent=(again?(soft?"Instalar otra vez la ":"Probar otra vez la "):"Actualizar a la ")+j.latest;
   $("ota-back").classList.toggle("hidden",!j.previous||busy);$("ota-back").textContent="Volver a la "+(j.previous||"");
   clearTimeout(otaPoll);
   if(j.state==="checking"||j.state==="downloading")otaPoll=setTimeout(loadOta,1000);

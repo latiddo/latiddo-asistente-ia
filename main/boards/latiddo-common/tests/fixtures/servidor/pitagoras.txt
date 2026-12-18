@@ -1,0 +1,10 @@
+# servidor propio (xiaozhi-esp32-server), capturado el 16/12/2026 con tools/capturar_servidor.py
+canal|portal
+pregunta|"Explícame el teorema de Pitágoras"
+stt|"Explícame el teorema de Pitágoras"
+stt|"% self_screen_draw"
+tool|self.screen.draw
+say|"El teorema de Pitágoras dice que en un triángulo rectángulo"
+say|"el cuadrado de la hipotenusa, que es el lado más largo y opuesto al ángulo recto, es igual a la suma de los cuadrados de los otros dos catetos. Con una fórmula: a² más b² es igual a c². Por ejemplo, si los catetos miden 3 y 4, la hipotenusa mide 5, porque 9 más 16 es 25. ¿Quieres que te explique cómo usarlo para calcular un lado que falta?"
+stop
+espera|"El teorema de Pitágoras dice que en un triángulo rectángulo el cuadrado de la hipotenusa, que es el lado más largo y opuesto al ángulo recto, es igual a la suma de los cuadrados de los otros dos catetos. Con una fórmula: a² más b² es igual a c². Por ejemplo, si los catetos miden 3 y 4, la hipotenusa mide 5, porque 9 más 16 es 25. ¿Quieres que te explique cómo usarlo para calcular un lado que falta?\n🔧 dibujo"

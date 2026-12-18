@@ -51,6 +51,11 @@ extern const char* const kCloudText;
 // in the travel mode; never for Telegram (written from anywhere)
 bool Speaks(Channel c, bool muted, bool travel);
 
+// 0.6.32: the "source" of the written message (listen/detect), so the user's own server knows a
+// message came from Telegram (not said aloud, written from anywhere): "telegram", only with the
+// user's own server (xiaozhi.me gets the message as before); "" (no field) otherwise
+const char* Source(Channel c, bool own_server);
+
 // The answer, from the server's messages during the turn
 struct Turn {
     std::vector<std::string> sentences;  // tts sentence_start
@@ -76,6 +81,9 @@ End Settle(End how, bool sent);
 extern const char* const kNotSentText;  // «No he podido enviarlo: prueba otra vez.»
 // What the user reads: the sentences, then «🔧 lista de la compra, búsqueda en internet»
 std::string Answer(const Turn& t, End how);
+// 0.6.32: a «.» after an answer that ends in a letter or a number (the server's last sentence
+// comes without its stop); after any other mark (. ! ? … » ) : an emoji…) as it is
+std::string FinalStop(const std::string& text);
 
 // ---- 0.6.29: the conversation (esp_timer microseconds)
 // When the open conversation ends: kWindowSeconds after the answer, at most kWindowCapSeconds after

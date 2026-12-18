@@ -70,8 +70,9 @@ public:
     // Called in the existing application/network-send context, never a timer callback.
     virtual void ProcessPending() {}
     virtual void SendWakeWordDetected(const std::string& wake_word);
-    // Latiddo (0.6.28): a written message for the AI, as listen/detect with its text (JSON-escaped)
-    virtual void SendDetectText(const std::string& text);
+    // Latiddo (0.6.28): a written message for the AI, as listen/detect with its text (JSON-escaped);
+    // 0.6.32: and "source" when not empty ("telegram", only to the user's own server)
+    virtual void SendDetectText(const std::string& text, const std::string& source = "");
     virtual void SendStartListening(ListeningMode mode);
     virtual void SendStopListening();
     virtual void SendAbortSpeaking(AbortReason reason);

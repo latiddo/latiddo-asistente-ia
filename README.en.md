@@ -5,7 +5,7 @@
   <img alt="Latiddo · Un compañero que late (a companion with a heartbeat)." src="docs/banner-claro.png" width="100%">
 </picture>
 
-[![version 0.6.31](https://img.shields.io/badge/version-v0.6.31-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/robot/latiddo-waveshare-154/latest.json)
+[![version 0.6.32](https://img.shields.io/badge/version-v0.6.32-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/robot/latiddo-waveshare-154/latest.json)
 [![license PolyForm NC 1.0.0](https://img.shields.io/badge/license-PolyForm%20NC%201.0.0-E69500?labelColor=0c0e1a)](LICENSE)
 [![boards: Waveshare 1.54 · DIY ESP32-S3](https://img.shields.io/badge/boards-Waveshare%201.54%20%C2%B7%20DIY%20ESP32--S3-7df0ff?labelColor=0c0e1a)](#boards)
 [![secrets: gitleaks](https://img.shields.io/badge/secrets-gitleaks-a59b88?labelColor=0c0e1a)](.github/workflows/gitleaks.yml)
@@ -26,7 +26,7 @@ from your browser.
 <img src="docs/cara.gif" width="108" height="108" align="right" alt="One of Latiddo's faces, happy">
 
 - 💛 **Keeps you company.** 11 faces and a life of its own, chat and voice in Spanish, and it wakes up when
-  you say «Latido».
+  you say «Latido» or «Hey Gigi».
 - 🎯 **Helps you focus.** Focus sessions with music, reminders and habits, alarms and guided breathing.
 - 📋 **Your day, at hand.** Shopping list, the weather, Telegram notifications, written chat with the AI, information
   screens and the Claude Code status.
@@ -49,7 +49,7 @@ build the firmware yourself, go on to [Building](#building).
 
 ## This repository
 
-This repository is the firmware source of version **0.6.31**: the same code as the published binaries,
+This repository is the firmware source of version **0.6.32**: the same code as the published binaries,
 with **cosmetic changes only**. Names and personal test data (MAC, IP, BSSID, paths) were removed and
 the copyright headers changed; the logic was not touched. That is why **the binaries you build will not
 be byte-for-byte identical to the published ones**. The build also embeds the date, the time and the
@@ -130,14 +130,14 @@ of its aliases).
 
 ## Building
 
-Exact versions of 0.6.31:
+Exact versions of 0.6.32:
 
 | Part | Version |
 |---|---|
 | ESP-IDF | `v6.1.1-568-gc43d665a96c` (`release/v6.1` branch) |
 | Docker image with that version | `espressif/idf:release-v6.1@sha256:4d57a2457abd207dfe10f98bf092f21634d3e87d9395d3209e3696a188590892` |
 | Components (ESP-SR 2.4.7, LVGL 9.5.0 and the rest) | `main/boards/latiddo-common/tools/pinned-dependencies.lock` |
-| Language and wake word | `es-ES`, custom wake word «Latido» (MultiNet `mn7_en`, phrases in each board's `config.json`) |
+| Language and wake word | `es-ES`, custom wake word «Latido» (MultiNet `mn7_en`, phrases in each board's `config.json`) or «Hey Gigi» (WakeNet `wn9l_heygigi`, the same app with another assets package) |
 
 With Docker (Linux, macOS or Windows with WSL), from the repository root:
 
@@ -149,7 +149,9 @@ docker run --rm -v "$PWD":/project -w /project \
 ```
 
 For the DIY board, use `latiddo-proto` instead of `latiddo-waveshare-154`. Two files come out in
-`build/`: `merged-binary.bin` (the whole flash) and `xiaozhi.bin` (the app only).
+`build/`: `merged-binary.bin` (the whole flash) and `xiaozhi.bin` (the app only). The «Hey Gigi» assets
+package is made from the «Latido» one by `main/boards/latiddo-common/tools/make_wake_assets.py`
+(`build_local.ps1` and the workflow already do it: `assets-heygigi.bin`, for `0xaa0000`).
 
 On Windows without Docker, `main/boards/latiddo-common/tools/build_local.ps1` does the same as the CI:
 it runs the PC tests, uses the component lock, regenerates the portal and builds. Give it the paths with
@@ -181,7 +183,7 @@ table is `main/boards/latiddo-common/partitions_16m.csv`.
 ## Tests on the PC
 
 The logic that does not depend on the hardware (text interpreter, Focus, battery, habits, alarms,
-Telegram, Home Assistant…) has 27 test suites in `main/boards/latiddo-common/tests/`. They only need a
+Telegram, Home Assistant…) has 29 test suites in `main/boards/latiddo-common/tests/`. They only need a
 C++20 compiler:
 
 ```sh
@@ -190,7 +192,7 @@ g++ -std=c++20 -Wall -Wextra -I.. text_test.cc ../latiddo_text.cc ../latiddo_end
 ./text_test
 ```
 
-The commands for all 27 are in the `text-tests` job of `.github/workflows/latiddo.yml`. Run `info_test`
+The commands for all 29 are in the `text-tests` job of `.github/workflows/latiddo.yml`. Run `info_test`
 with `TZ=UTC0`. On Windows, `build_local.ps1` builds them with `python -m ziglang c++`.
 
 <details>

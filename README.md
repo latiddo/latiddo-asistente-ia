@@ -5,7 +5,7 @@
   <img alt="Latiddo · Un compañero que late." src="docs/banner-claro.png" width="100%">
 </picture>
 
-[![versión 0.6.31](https://img.shields.io/badge/versi%C3%B3n-v0.6.31-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/robot/latiddo-waveshare-154/latest.json)
+[![versión 0.6.32](https://img.shields.io/badge/versi%C3%B3n-v0.6.32-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/robot/latiddo-waveshare-154/latest.json)
 [![licencia PolyForm NC 1.0.0](https://img.shields.io/badge/licencia-PolyForm%20NC%201.0.0-E69500?labelColor=0c0e1a)](LICENSE)
 [![placas: Waveshare 1.54 · DIY ESP32-S3](https://img.shields.io/badge/placas-Waveshare%201.54%20%C2%B7%20DIY%20ESP32--S3-7df0ff?labelColor=0c0e1a)](#placas)
 [![secretos: gitleaks](https://img.shields.io/badge/secretos-gitleaks-a59b88?labelColor=0c0e1a)](.github/workflows/gitleaks.yml)
@@ -25,7 +25,7 @@ firmware desde el navegador.
 
 <img src="docs/cara.gif" width="108" height="108" align="right" alt="Una de las caras de Latiddo, contenta">
 
-- 💛 **Te acompaña.** 11 caras y vida propia, charla y voz en español, y se despierta con «Latido».
+- 💛 **Te acompaña.** 11 caras y vida propia, charla y voz en español, y se despierta con «Latido» o «Hey Gigi».
 - 🎯 **Te ayuda a concentrarte.** Focus con música, recordatorios y hábitos, alarmas y respiración guiada.
 - 📋 **Tu día, a mano.** Lista de la compra, el tiempo, avisos en Telegram, chat escrito con la IA, pantallas de
   información y el estado de Claude Code.
@@ -48,7 +48,7 @@ tú, sigue en [Compilar](#compilar).
 
 ## Este repositorio
 
-Este repositorio es el código del firmware de la versión **0.6.31**: el mismo de los binarios publicados,
+Este repositorio es el código del firmware de la versión **0.6.32**: el mismo de los binarios publicados,
 con **cambios solo cosméticos**. Se han quitado nombres y datos de prueba personales (MAC, IP, BSSID,
 rutas) y se han cambiado las cabeceras de copyright; la lógica no se ha tocado. Por eso **los binarios
 que compiles no serán idénticos byte a byte a los publicados**. Además, la compilación incrusta la fecha,
@@ -129,14 +129,14 @@ dispositivo (o con uno de sus alias).
 
 ## Compilar
 
-Versiones exactas de la 0.6.31:
+Versiones exactas de la 0.6.32:
 
 | Pieza | Versión |
 |---|---|
 | ESP-IDF | `v6.1.1-568-gc43d665a96c` (rama `release/v6.1`) |
 | Imagen Docker con esa versión | `espressif/idf:release-v6.1@sha256:4d57a2457abd207dfe10f98bf092f21634d3e87d9395d3209e3696a188590892` |
 | Componentes (ESP-SR 2.4.7, LVGL 9.5.0 y el resto) | `main/boards/latiddo-common/tools/pinned-dependencies.lock` |
-| Idioma y palabra de activación | `es-ES`, palabra propia «Latido» (MultiNet `mn7_en`, frases en el `config.json` de cada placa) |
+| Idioma y palabra de activación | `es-ES`, palabra propia «Latido» (MultiNet `mn7_en`, frases en el `config.json` de cada placa) o «Hey Gigi» (WakeNet `wn9l_heygigi`, el mismo programa con otro paquete de recursos) |
 
 Con Docker (Linux, macOS o Windows con WSL), desde la raíz del repositorio:
 
@@ -148,7 +148,9 @@ docker run --rm -v "$PWD":/project -w /project \
 ```
 
 Para la DIY, cambia `latiddo-waveshare-154` por `latiddo-proto`. Salen dos archivos en `build/`:
-`merged-binary.bin` (toda la flash) y `xiaozhi.bin` (solo la aplicación).
+`merged-binary.bin` (toda la flash) y `xiaozhi.bin` (solo la aplicación). El paquete de recursos con
+«Hey Gigi» lo hace `main/boards/latiddo-common/tools/make_wake_assets.py` a partir de los de «Latido»
+(`build_local.ps1` y el workflow ya lo hacen: `assets-heygigi.bin`, para `0xaa0000`).
 
 En Windows sin Docker, `main/boards/latiddo-common/tools/build_local.ps1` hace lo mismo que la CI:
 pasa las pruebas del PC, usa el lock de componentes, regenera el portal y compila. Las rutas se le pasan
@@ -180,7 +182,7 @@ está en `main/boards/latiddo-common/partitions_16m.csv`.
 ## Pruebas en el PC
 
 La lógica que no depende del hardware (intérprete de textos, Focus, batería, hábitos, alarmas, Telegram,
-Home Assistant, WiFi…) tiene 27 baterías de pruebas en `main/boards/latiddo-common/tests/`. Solo
+Home Assistant, WiFi…) tiene 29 baterías de pruebas en `main/boards/latiddo-common/tests/`. Solo
 necesitan un compilador de C++20:
 
 ```sh
@@ -189,7 +191,7 @@ g++ -std=c++20 -Wall -Wextra -I.. text_test.cc ../latiddo_text.cc ../latiddo_end
 ./text_test
 ```
 
-Las órdenes de las 27 están en el job `text-tests` de `.github/workflows/latiddo.yml`. `info_test` se
+Las órdenes de las 29 están en el job `text-tests` de `.github/workflows/latiddo.yml`. `info_test` se
 ejecuta con `TZ=UTC0`. En Windows, `build_local.ps1` las compila con `python -m ziglang c++`.
 
 <details>
